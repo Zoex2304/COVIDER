@@ -1,0 +1,21 @@
+# File: requirements.txt
+
+# --- Core API ---
+
+fastapi
+uvicorn[standard]
+
+# --- Data Handling ---
+
+pandas
+matplotlib
+
+# --- Data Acquisition ---
+
+kaggle
+
+# --- Testing ---
+
+pytest
+pytest-mock
+httpx # For testing FastAPI endpoints
