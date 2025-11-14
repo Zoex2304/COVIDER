@@ -161,31 +161,62 @@ class CovidDataTransformer:
 
 
 class TimeSeriesTransformer:
-    """Calculate time-series specific metrics"""
+    """
+    Transformer responsible for calculating time-series specific metrics.
+    
+    Adheres to Single Responsibility Principle by focusing solely on 
+    temporal calculations. Preserves original DataFrame order while 
+    performing grouped operations.
+    """
     
     def __init__(self):
         self._logger = logging.getLogger(self.__class__.__name__)
     
     def add_daily_changes(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Calculate daily new cases, deaths, and recoveries"""
+        """
+        Calculate daily new cases, deaths, and recoveries per location.
+        
+        Preserves original DataFrame order while computing differences
+        within each geographic group.
+        """
         self._logger.info("Calculating daily changes")
         
         if "Country/Region" not in data.columns or "ObservationDate" not in data.columns:
             self._logger.warning("Required columns missing for daily changes")
             return data
         
-        # Sort data
-        data = data.sort_values(["Country/Region", "Province/State", "ObservationDate"])
+        # Preserve original index for restoration
+        original_index = data.index
+        data = data.copy()
+        data['_original_order'] = range(len(data))
+        
+        # Sort for proper diff calculation
+        data = data.sort_values(
+            ["Country/Region", "Province/State", "ObservationDate"],
+            ignore_index=False
+        )
         
         # Calculate changes for each location
+        group_keys = ["Country/Region", "Province/State"]
+        
         for metric in ["Confirmed", "Deaths", "Recovered"]:
             if metric in data.columns:
-                data[f"Daily{metric}"] = data.groupby(
-                    ["Country/Region", "Province/State"]
-                )[metric].diff().fillna(0).astype(int)
+                # Calculate difference
+                data[f"Daily{metric}"] = (
+                    data.groupby(group_keys)[metric]
+                    .diff()
+                    .fillna(0)
+                )
                 
                 # Ensure non-negative (handle data corrections)
                 data[f"Daily{metric}"] = data[f"Daily{metric}"].clip(lower=0)
+                
+                # Convert to integer
+                data[f"Daily{metric}"] = data[f"Daily{metric}"].astype(int)
+        
+        # Restore original order
+        data = data.sort_values('_original_order').drop(columns=['_original_order'])
+        data.index = original_index
         
         return data
     
@@ -194,60 +225,109 @@ class TimeSeriesTransformer:
         data: pd.DataFrame, 
         windows: list = [7, 14]
     ) -> pd.DataFrame:
-        """Calculate moving averages for confirmed cases"""
+        """
+        Calculate moving averages for daily confirmed cases.
+        
+        Computes rolling averages within each geographic group
+        while maintaining the original row order.
+        """
         self._logger.info(f"Calculating moving averages: {windows}")
         
         if "DailyConfirmed" not in data.columns:
             data = self.add_daily_changes(data)
         
-        data = data.sort_values(["Country/Region", "Province/State", "ObservationDate"])
+        # Preserve original order
+        original_index = data.index
+        data = data.copy()
+        data['_original_order'] = range(len(data))
+        
+        # Sort for proper rolling calculation
+        data = data.sort_values(
+            ["Country/Region", "Province/State", "ObservationDate"],
+            ignore_index=False
+        )
+        
+        group_keys = ["Country/Region", "Province/State"]
         
         for window in windows:
             col_name = f"MA{window}DailyConfirmed"
-            data[col_name] = data.groupby(
-                ["Country/Region", "Province/State"]
-            )["DailyConfirmed"].transform(
-                lambda x: x.rolling(window=window, min_periods=1).mean()
-            ).round(2)
+            
+            # Calculate rolling mean
+            data[col_name] = (
+                data.groupby(group_keys)["DailyConfirmed"]
+                .transform(lambda x: x.rolling(window=window, min_periods=1).mean())
+                .round(2)
+            )
+        
+        # Restore original order
+        data = data.sort_values('_original_order').drop(columns=['_original_order'])
+        data.index = original_index
         
         return data
     
     def add_growth_rates(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Calculate growth rates"""
+        """
+        Calculate percentage growth rates for confirmed, deaths, and recovered.
+        
+        Computes day-over-day percentage change within each location
+        while preserving the original DataFrame structure.
+        """
         self._logger.info("Calculating growth rates")
         
-        data = data.sort_values(["Country/Region", "Province/State", "ObservationDate"])
+        # Preserve original order
+        original_index = data.index
+        data = data.copy()
+        data['_original_order'] = range(len(data))
+        
+        # Sort for proper shift calculation
+        data = data.sort_values(
+            ["Country/Region", "Province/State", "ObservationDate"],
+            ignore_index=False
+        )
+        
+        group_keys = ["Country/Region", "Province/State"]
         
         for metric in ["Confirmed", "Deaths", "Recovered"]:
             if metric in data.columns:
-                prev_col = f"Prev{metric}"
+                prev_col = f"_Prev{metric}"
                 rate_col = f"{metric}GrowthRate"
                 
-                # Get previous day value
-                data[prev_col] = data.groupby(
-                    ["Country/Region", "Province/State"]
-                )[metric].shift(1)
+                # Get previous day value within group
+                data[prev_col] = data.groupby(group_keys)[metric].shift(1)
                 
                 # Calculate percentage change
                 data[rate_col] = np.where(
                     data[prev_col] > 0,
                     ((data[metric] - data[prev_col]) / data[prev_col]) * 100,
                     0.0
-                ).round(2)
+                )
+                
+                # Round to 2 decimal places
+                data[rate_col] = data[rate_col].round(2)
                 
                 # Clean up temporary column
                 data = data.drop(columns=[prev_col])
         
+        # Restore original order
+        data = data.sort_values('_original_order').drop(columns=['_original_order'])
+        data.index = original_index
+        
         return data
     
     def add_doubling_time(self, data: pd.DataFrame) -> pd.DataFrame:
-        """Calculate doubling time in days"""
+        """
+        Calculate doubling time in days based on growth rate.
+        
+        Formula: doubling_time = log(2) / log(1 + growth_rate/100)
+        """
         self._logger.info("Calculating doubling time")
         
         if "ConfirmedGrowthRate" not in data.columns:
             data = self.add_growth_rates(data)
         
-        # Doubling time = log(2) / log(1 + growth_rate/100)
+        data = data.copy()
+        
+        # Calculate doubling time
         data["DoublingTime"] = np.where(
             data["ConfirmedGrowthRate"] > 0,
             np.log(2) / np.log(1 + data["ConfirmedGrowthRate"] / 100),

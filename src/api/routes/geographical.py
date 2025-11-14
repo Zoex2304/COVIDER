@@ -1,7 +1,7 @@
 # File: src/api/routes/geographical.py
-# (Final version - uses container)
 
 import logging
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import List
 from src.application.services.geographical_service import GeographicalService
@@ -17,7 +17,6 @@ router = APIRouter(
 
 def get_service() -> GeographicalService:
     container = get_container()
-    # PERBAIKAN: Ambil service dari container
     return container.get_geographical_service()
 
 
@@ -33,9 +32,16 @@ async def get_countries_summary(
         
         result = summary.to_dict(orient="records")
         
+        # FIX: Handle both datetime objects and strings
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                date_value = record["ObservationDate"]
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",
@@ -66,9 +72,16 @@ async def get_top_countries(
         
         result = top_countries.to_dict(orient="records")
         
+        # FIX: Handle both datetime objects and strings
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                date_value = record["ObservationDate"]
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",
@@ -145,9 +158,16 @@ async def compare_countries(
         
         result = comparison.to_dict(orient="records")
         
+        # FIX: Handle both datetime objects and strings for Date column
         for record in result:
             if "Date" in record:
-                record["Date"] = record["Date"].strftime("%Y-%m-%d")
+                date_value = record["Date"]
+                if isinstance(date_value, str):
+                    record["Date"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["Date"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["Date"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",

@@ -1,6 +1,6 @@
 # ===================================================================
 # File: tests/conftest.py
-# (Diperbarui untuk menambahkan fixture data yang diproses)
+# (Updated - removed duplicate fixtures that are in test_transformers.py)
 # ===================================================================
 
 import sys
@@ -30,16 +30,16 @@ except ImportError as e:
 # --- Logging Fixture (Session) ---
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_logging():
-    """Mengatur logging untuk sesi tes."""
+    """Configure logging for test session."""
     test_log_dir = project_root / "logs" / "test"
     setup_logging(log_dir=test_log_dir, log_level=logging.DEBUG)
     logger = logging.getLogger(__name__)
-    logger.info("Logging dikonfigurasi untuk sesi tes pada level DEBUG.")
+    logger.info("Logging configured for test session at DEBUG level.")
 
-# --- API Client Fixture (Function) ---
+# --- API Client Fixtures (Function) ---
 @pytest.fixture(scope="function")
 def client() -> Generator[TestClient, None, None]:
-    """Menyediakan instance TestClient FastAPI yang bersih untuk setiap tes."""
+    """Provide clean TestClient instance for each test."""
     app.dependency_overrides.clear()
     with TestClient(app) as test_client:
         yield test_client
@@ -47,39 +47,26 @@ def client() -> Generator[TestClient, None, None]:
 
 @pytest.fixture(scope="function")
 def test_app():
-    """Menyediakan instance app FastAPI untuk dependency override."""
+    """Provide FastAPI app instance for dependency overrides."""
     app.dependency_overrides.clear()
     yield app
     app.dependency_overrides.clear()
 
-# --- Fixture Data (Module) ---
-@pytest.fixture(scope="module")
-def sample_raw_data() -> pd.DataFrame:
-    """Fixture data mentah (sebelum transformasi)."""
-    return pd.DataFrame(
-        {
-            "SNo": [1, 2, 3, 4, 5],
-            "ObservationDate": ["01/22/2020", "01/22/2020", "01/23/2020", "01/23/2020", "01/24/2020"],
-            "Province/State": ["Anhui", "Beijing", "Anhui", "Beijing", "Anhui"],
-            "Country/Region": ["Mainland China", "Mainland China", "Mainland China", "Mainland China", "Mainland China"],
-            "Last Update": ["1/22/2020 17:00", "1/22/2020 17:00", "1/23/2020 17:00", "1/23/2020 17:00", "1/24/2020 17:00"],
-            "Confirmed": [1.0, 14.0, 9.0, 22.0, 15.0],
-            "Deaths": [0.0, 0.0, 0.0, 0.0, 0.0],
-            "Recovered": [0.0, 0.0, 0.0, 0.0, 2.0],
-        }
-    )
-
+# --- Sample Data Fixtures (Module) ---
 @pytest.fixture(scope="module")
 def sample_processed_data() -> pd.DataFrame:
     """
-    Fixture data yang sudah diproses (output dari transformer 260 baris).
-    Ini digunakan untuk menguji aggregator, service, dan generator laporan.
+    Fixture for processed data (used by aggregators, services, report generators).
+    
+    This represents data after transformation pipeline:
+    - 3 countries: China (3 days), US (2 days), Italy (1 day)
+    - Includes all derived metrics: Active, CFR, RecoveryRate, Daily metrics
     """
     data = {
         'ObservationDate': [
-            datetime(2020, 1, 22), datetime(2020, 1, 23), datetime(2020, 1, 24), # China
-            datetime(2020, 1, 23), datetime(2020, 1, 24), # US
-            datetime(2020, 1, 24) # Italy
+            datetime(2020, 1, 22), datetime(2020, 1, 23), datetime(2020, 1, 24),  # China
+            datetime(2020, 1, 23), datetime(2020, 1, 24),  # US
+            datetime(2020, 1, 24)  # Italy
         ],
         'Country/Region': ['China', 'China', 'China', 'US', 'US', 'Italy'],
         'Province/State': ['Unknown', 'Unknown', 'Unknown', 'Washington', 'Washington', 'Unknown'],

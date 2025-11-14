@@ -1,7 +1,7 @@
 # File: src/api/routes/time_series.py
-# (Final version - uses container)
 
 import logging
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import Optional
 from src.application.services.time_series_service import TimeSeriesService
@@ -17,7 +17,6 @@ router = APIRouter(
 
 def get_service() -> TimeSeriesService:
     container = get_container()
-    # PERBAIKAN: Ambil service dari container
     return container.get_time_series_service()
 
 
@@ -34,10 +33,19 @@ async def get_global_timeline(
         # Convert to JSON-serializable format
         result = timeline.to_dict(orient="records")
         
-        # Convert dates to strings
+        # FIX: Handle both datetime objects and strings
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                date_value = record["ObservationDate"]
+                # Check if it's already a string
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                # If it's a datetime/Timestamp, convert it
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                # If it's a pandas Timestamp (which might be converted to int), handle it
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",
@@ -67,9 +75,16 @@ async def get_country_timeline(
         
         result = timeline.to_dict(orient="records")
         
+        # FIX: Handle both datetime objects and strings
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                date_value = record["ObservationDate"]
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",
@@ -99,9 +114,16 @@ async def get_daily_statistics(
         
         result = stats.to_dict(orient="records")
         
+        # FIX: Handle both datetime objects and strings
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                date_value = record["ObservationDate"]
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         
         return {
             "status": "success",
@@ -124,10 +146,28 @@ async def get_date_range(
     try:
         date_range = service.get_time_range("covid_19_processed.csv")
         
+        # FIX: Handle both datetime objects and strings
+        start_date = date_range["start_date"]
+        end_date = date_range["end_date"]
+        
+        if isinstance(start_date, str):
+            start_date_str = start_date
+        elif hasattr(start_date, 'strftime'):
+            start_date_str = start_date.strftime("%Y-%m-%d")
+        else:
+            start_date_str = str(start_date)
+            
+        if isinstance(end_date, str):
+            end_date_str = end_date
+        elif hasattr(end_date, 'strftime'):
+            end_date_str = end_date.strftime("%Y-%m-%d")
+        else:
+            end_date_str = str(end_date)
+        
         return {
             "status": "success",
-            "start_date": date_range["start_date"].strftime("%Y-%m-%d"),
-            "end_date": date_range["end_date"].strftime("%Y-%m-%d"),
+            "start_date": start_date_str,
+            "end_date": end_date_str,
             "total_days": date_range["total_days"]
         }
     

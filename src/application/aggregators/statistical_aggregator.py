@@ -35,6 +35,15 @@ class StatisticalAggregator:
         total_recovered = int(latest["Recovered"].sum())
         total_active = int(latest["Active"].sum())
         
+        # FIX: Handle both datetime objects and strings
+        max_date = latest["ObservationDate"].max()
+        if isinstance(max_date, str):
+            as_of_date = max_date
+        elif hasattr(max_date, 'strftime'):
+            as_of_date = max_date.strftime("%Y-%m-%d")
+        else:
+            as_of_date = str(max_date)
+        
         return {
             "total_confirmed": total_confirmed,
             "total_deaths": total_deaths,
@@ -43,7 +52,7 @@ class StatisticalAggregator:
             "global_cfr": round((total_deaths / total_confirmed * 100) if total_confirmed > 0 else 0, 2),
             "global_recovery_rate": round((total_recovered / total_confirmed * 100) if total_confirmed > 0 else 0, 2),
             "global_active_rate": round((total_active / total_confirmed * 100) if total_confirmed > 0 else 0, 2),
-            "as_of_date": latest["ObservationDate"].max().strftime("%Y-%m-%d")
+            "as_of_date": as_of_date
         }
     
     def calculate_mortality_rates(self, data: pd.DataFrame) -> pd.DataFrame:
