@@ -6,25 +6,11 @@ from src.domain.services import DataTransformer
 
 
 class CovidDataTransformer(DataTransformer):
-    """
-    Concrete implementation of DataTransformer for COVID-19 data.
-    
-    Single Responsibility: Apply domain-specific transformation rules
-    to clean and standardize COVID-19 data.
-    
-    This class contains pure business logic with no I/O concerns.
-    """
     
     def __init__(self):
         self._logger = logging.getLogger(self.__class__.__name__)
     
     def transform(self, data: pd.DataFrame) -> pd.DataFrame:
-        """
-        Apply all transformation rules to the data.
-        
-        This is a template method that orchestrates the transformation steps.
-        Each step is a separate method following Single Responsibility.
-        """
         self._logger.info(f"Starting transformation. Initial shape: {data.shape}")
         
         df = data.copy()
@@ -39,14 +25,12 @@ class CovidDataTransformer(DataTransformer):
         return df
     
     def _remove_unnecessary_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Remove columns that serve no analytical purpose."""
         if "SNo" in df.columns:
             df = df.drop(columns=["SNo"])
             self._logger.debug("Removed 'SNo' column")
         return df
     
     def _standardize_date_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Convert date strings to proper datetime objects."""
         date_columns = ["ObservationDate", "Last Update"]
         
         for col in date_columns:
@@ -57,7 +41,6 @@ class CovidDataTransformer(DataTransformer):
         return df
     
     def _standardize_text_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Standardize text data for consistency."""
         # Fill missing provinces
         if "Province/State" in df.columns:
             df["Province/State"] = df["Province/State"].fillna("Unknown")
@@ -72,7 +55,6 @@ class CovidDataTransformer(DataTransformer):
         return df
     
     def _standardize_numeric_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Ensure numeric columns are properly typed and filled."""
         numeric_cols = ["Confirmed", "Deaths", "Recovered"]
         
         for col in numeric_cols:
@@ -86,7 +68,6 @@ class CovidDataTransformer(DataTransformer):
         return df
     
     def _remove_invalid_records(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Remove records that cannot be used for analysis."""
         # Records without observation dates are useless
         if "ObservationDate" in df.columns:
             initial_count = len(df)

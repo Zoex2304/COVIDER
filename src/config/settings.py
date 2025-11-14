@@ -1,11 +1,5 @@
 # File: src/config/settings.py
 
-"""
-Global Configuration Settings.
-
-This module centralizes all application configuration, such as file paths.
-"""
-
 import os
 from pathlib import Path
 

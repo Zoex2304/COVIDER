@@ -9,13 +9,11 @@ from src.domain.models import GlobalSummary
 
 @pytest.fixture
 def aggregator():
-    """Fixture providing aggregator instance."""
     return GlobalCovidAggregator()
 
 
 @pytest.fixture
 def sample_processed_data():
-    """Fixture providing sample processed data."""
     return pd.DataFrame({
         'ObservationDate': [
             pd.to_datetime('2020-01-22'),
@@ -30,10 +28,8 @@ def sample_processed_data():
 
 
 class TestGlobalCovidAggregator:
-    """Test suite for global COVID aggregator."""
     
     def test_aggregates_correctly(self, aggregator, sample_processed_data):
-        """Test that aggregation produces correct totals."""
         result = aggregator.aggregate_global(sample_processed_data)
         
         # Should use latest per country: China=20+1+2, US=5+0+0
@@ -42,7 +38,6 @@ class TestGlobalCovidAggregator:
         assert result.total_recovered == 2
     
     def test_uses_latest_per_country(self, aggregator):
-        """Test that only latest observation per country is used."""
         data = pd.DataFrame({
             'ObservationDate': [
                 pd.to_datetime('2020-01-22'),
@@ -62,17 +57,14 @@ class TestGlobalCovidAggregator:
         assert result.total_recovered == 2
     
     def test_returns_global_summary(self, aggregator, sample_processed_data):
-        """Test that result is a GlobalSummary instance."""
         result = aggregator.aggregate_global(sample_processed_data)
         assert isinstance(result, GlobalSummary)
     
     def test_sets_correct_date(self, aggregator, sample_processed_data):
-        """Test that as_of_date is set to most recent observation."""
         result = aggregator.aggregate_global(sample_processed_data)
         assert result.as_of_date == pd.to_datetime('2020-01-23')
     
     def test_raises_error_missing_country_column(self, aggregator):
-        """Test that missing Country/Region column raises error."""
         data = pd.DataFrame({
             'ObservationDate': [pd.to_datetime('2020-01-22')],
             'Confirmed': [10]
@@ -82,7 +74,6 @@ class TestGlobalCovidAggregator:
             aggregator.aggregate_global(data)
     
     def test_raises_error_missing_date_column(self, aggregator):
-        """Test that missing ObservationDate column raises error."""
         data = pd.DataFrame({
             'Country/Region': ['China'],
             'Confirmed': [10]

@@ -13,7 +13,6 @@ from datetime import datetime
 
 @pytest.fixture
 def sample_raw_data():
-    """Sample raw DataFrame."""
     return pd.DataFrame({
         'SNo': [1, 2],
         'ObservationDate': ['01/22/2020', '01/23/2020'],
@@ -26,7 +25,6 @@ def sample_raw_data():
 
 @pytest.fixture
 def sample_processed_data():
-    """Sample processed DataFrame with proper datetime types."""
     return pd.DataFrame({
         'ObservationDate': [
             pd.to_datetime('2020-01-22'),
@@ -46,7 +44,6 @@ def sample_processed_data():
 
 @pytest.fixture
 def sample_summary():
-    """Sample GlobalSummary."""
     return GlobalSummary(
         total_confirmed=15,
         total_deaths=0,
@@ -56,14 +53,12 @@ def sample_summary():
 
 
 class TestCovidDataProcessingService:
-    """Test suite for data processing service."""
     
     def test_process_raw_data_success(
         self,
         sample_raw_data,
         sample_processed_data
     ):
-        """Test successful processing workflow."""
         # Create mocks
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
@@ -96,7 +91,6 @@ class TestCovidDataProcessingService:
         assert result == Path("/fake/output.csv")
     
     def test_process_raw_data_empty_input(self):
-        """Test handling of empty raw data."""
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
         mock_transformer = MagicMock()
@@ -118,7 +112,6 @@ class TestCovidDataProcessingService:
         mock_transformer.transform.assert_not_called()
     
     def test_process_raw_data_empty_output(self, sample_raw_data):
-        """Test handling of empty transformed data."""
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
         mock_transformer = MagicMock()
@@ -142,14 +135,12 @@ class TestCovidDataProcessingService:
 
 
 class TestCovidReportingService:
-    """Test suite for reporting service."""
     
     def test_generate_global_report_success(
         self,
         sample_processed_data,
         sample_summary
     ):
-        """Test successful report generation workflow."""
         # Create mocks
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
@@ -187,7 +178,6 @@ class TestCovidReportingService:
         assert result == Path("/fake/report.png")
     
     def test_generate_global_report_empty_data(self):
-        """Test handling of empty processed data."""
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
         mock_aggregator = MagicMock()
@@ -211,7 +201,6 @@ class TestCovidReportingService:
         mock_aggregator.aggregate_global.assert_not_called()
     
     def test_generate_global_report_parses_dates(self):
-        """Test that service properly parses date columns."""
         mock_source_repo = MagicMock()
         mock_persistence_repo = MagicMock()
         mock_aggregator = MagicMock()

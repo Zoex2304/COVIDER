@@ -8,12 +8,6 @@ from src.domain.models import GlobalSummary
 
 
 class GlobalSummaryReportGenerator(ReportGenerator):
-    """
-    Concrete implementation of ReportGenerator for global COVID-19 summaries.
-    
-    Single Responsibility: Create visual representations of GlobalSummary data.
-    Contains only presentation logic, no data aggregation or I/O.
-    """
     
     def __init__(self, figure_size: tuple = (10, 6)):
         self._figure_size = figure_size
@@ -21,15 +15,6 @@ class GlobalSummaryReportGenerator(ReportGenerator):
         plt.switch_backend("Agg")
     
     def generate(self, summary: GlobalSummary) -> Figure:
-        """
-        Generate a bar chart visualizing the global summary.
-        
-        Args:
-            summary: GlobalSummary value object
-            
-        Returns:
-            Matplotlib Figure object
-        """
         self._logger.info("Generating global summary report")
         
         try:
@@ -41,7 +26,6 @@ class GlobalSummaryReportGenerator(ReportGenerator):
             return self._create_error_figure()
     
     def _create_figure(self, summary: GlobalSummary) -> Figure:
-        """Create the actual visualization."""
         fig, ax = plt.subplots(figsize=self._figure_size)
         
         # Prepare data
@@ -66,7 +50,6 @@ class GlobalSummaryReportGenerator(ReportGenerator):
         return fig
     
     def _add_value_labels(self, ax, bars) -> None:
-        """Add numeric labels on top of bars."""
         for bar in bars:
             height = bar.get_height()
             ax.text(
@@ -78,7 +61,6 @@ class GlobalSummaryReportGenerator(ReportGenerator):
             )
     
     def _style_chart(self, ax, summary: GlobalSummary) -> None:
-        """Apply styling to the chart."""
         ax.set_title(
             f"Global COVID-19 Summary (as of {summary.as_of_date.strftime('%Y-%m-%d')})",
             fontsize=16,
@@ -96,7 +78,6 @@ class GlobalSummaryReportGenerator(ReportGenerator):
         ax.set_axisbelow(True)
     
     def _create_error_figure(self) -> Figure:
-        """Create a placeholder figure for error cases."""
         fig, ax = plt.subplots(figsize=self._figure_size)
         ax.text(
             0.5, 0.5,

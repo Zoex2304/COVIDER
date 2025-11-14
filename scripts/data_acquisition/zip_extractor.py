@@ -1,10 +1,3 @@
-"""
-ZIP file extraction utilities.
-
-This module handles extraction of ZIP archives, including those that have
-been misnamed by external APIs.
-"""
-
 import os
 import zipfile
 import logging
@@ -14,36 +7,10 @@ log = logging.getLogger(__name__)
 
 
 class ZipExtractor:
-    """
-    Handles extraction of ZIP archives.
-
-    This class is responsible for extracting ZIP files and cleaning up
-    temporary files. It can handle both properly named and misnamed ZIP files.
-    """
-
     def __init__(self, target_directory: Path):
-        """
-        Initializes the ZipExtractor.
-
-        Args:
-            target_directory: Directory where files will be extracted.
-        """
         self.target_directory = target_directory
 
     def extract(self, zip_path: Path) -> Path:
-        """
-        Extracts a properly named ZIP file.
-
-        Args:
-            zip_path: Path to the ZIP file.
-
-        Returns:
-            Path to the extracted file.
-
-        Raises:
-            ValueError: If the file is not a valid ZIP archive.
-            FileNotFoundError: If the expected extracted file is not found.
-        """
         log.info(f"Extracting ZIP file: {zip_path}")
 
         try:
@@ -62,23 +29,6 @@ class ZipExtractor:
             raise ValueError(f"Invalid ZIP file: {zip_path}")
 
     def extract_misnamed(self, misnamed_path: Path, expected_name: str) -> Path:
-        """
-        Extracts a ZIP file that was misnamed with the wrong extension.
-
-        This handles cases where the Kaggle API downloads a ZIP but names it
-        with a .csv extension instead of .csv.zip.
-
-        Args:
-            misnamed_path: Path to the misnamed ZIP file.
-            expected_name: The expected name of the file inside the ZIP.
-
-        Returns:
-            Path to the extracted file.
-
-        Raises:
-            ValueError: If the file is not a valid ZIP archive.
-            FileNotFoundError: If the expected extracted file is not found.
-        """
         log.info(f"Extracting misnamed ZIP: {misnamed_path}")
 
         # Temporarily rename to .zip extension for extraction
@@ -114,12 +64,6 @@ class ZipExtractor:
             raise ValueError(f"Invalid ZIP file: {misnamed_path}")
 
     def _remove_file(self, file_path: Path):
-        """
-        Safely removes a file.
-
-        Args:
-            file_path: Path to the file to remove.
-        """
         try:
             os.remove(file_path)
             log.info(f"Removed temporary file: {file_path}")
@@ -127,18 +71,6 @@ class ZipExtractor:
             log.warning(f"Could not remove temporary file {file_path}: {e}")
 
     def _get_extracted_file(self, zip_path: Path) -> Path:
-        """
-        Determines the path to the extracted file based on the ZIP name.
-
-        Args:
-            zip_path: Path to the original ZIP file.
-
-        Returns:
-            Path to the extracted file.
-
-        Raises:
-            FileNotFoundError: If the expected extracted file is not found.
-        """
         # Assume the extracted file has the same name as the ZIP minus .zip
         expected_name = zip_path.stem
         extracted_file = self.target_directory / expected_name

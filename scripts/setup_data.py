@@ -1,15 +1,3 @@
-"""
-Main entry point for downloading and setting up raw data from Kaggle.
-
-This script orchestrates the complete data acquisition workflow by coordinating
-specialized components for downloading, verification, and extraction.
-
-Example Usage:
-python scripts/setup_data.py \
-    --dataset "sudalairajkumar/novel-corona-virus-2019-dataset" \
-    --filename "covid_19_data.csv"
-"""
-
 import sys
 import argparse
 import logging
@@ -46,29 +34,13 @@ log = logging.getLogger(__name__)
 
 
 class DataAcquisitionService:
-    """
-    Service for managing the complete data acquisition process.
-    
-    This service coordinates directory setup, data download, and
-    result presentation.
-    """
     
     def __init__(self, dataset_id: str, file_name: str):
-        """
-        Initializes the data acquisition service.
-        
-        Args:
-            dataset_id: Kaggle dataset ID.
-            file_name: File to download from the dataset.
-        """
         self.dataset_id = dataset_id
         self.file_name = file_name
         self.sample_display = DataSampleDisplay()
     
     def execute(self):
-        """
-        Executes the complete data acquisition workflow.
-        """
         print("=" * 60)
         print("DATA ACQUISITION SERVICE")
         print("=" * 60)
@@ -97,9 +69,6 @@ class DataAcquisitionService:
             sys.exit(1)
     
     def _ensure_directories(self):
-        """
-        Ensures all required data directories exist.
-        """
         print("\n[1/3] Setting up directories...")
         log.info("Ensuring data directories exist")
         
@@ -111,12 +80,6 @@ class DataAcquisitionService:
         print("✓ Directories verified")
     
     def _create_orchestrator(self) -> DownloadOrchestrator:
-        """
-        Creates a download orchestrator with all required dependencies.
-        
-        Returns:
-            Configured DownloadOrchestrator instance.
-        """
         print("\n[2/3] Downloading and processing data...")
         
         return DownloadOrchestrator(
@@ -129,9 +92,6 @@ class DataAcquisitionService:
 
 
 def main():
-    """
-    Parses command-line arguments and executes data acquisition.
-    """
     parser = argparse.ArgumentParser(
         description="Download and set up raw data from Kaggle.",
         formatter_class=argparse.RawTextHelpFormatter

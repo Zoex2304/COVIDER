@@ -17,23 +17,11 @@ router = APIRouter(
 
 
 def get_processing_service() -> DataProcessingService:
-    """
-    Dependency provider for DataProcessingService.
-    
-    FastAPI will call this function to inject the service into endpoints.
-    This is proper dependency injection - the endpoint depends on the
-    abstraction (DataProcessingService), not the concrete implementation.
-    """
     container = get_container()
     return container.get_data_processing_service()
 
 
 def get_reporting_service() -> ReportingService:
-    """
-    Dependency provider for ReportingService.
-    
-    Similarly, this provides the reporting service abstraction.
-    """
     container = get_container()
     return container.get_reporting_service()
 
@@ -42,12 +30,6 @@ def get_reporting_service() -> ReportingService:
 async def process_raw_data(
     service: DataProcessingService = Depends(get_processing_service)
 ):
-    """
-    Endpoint to trigger data preprocessing.
-    
-    Delegates all work to the service layer. The endpoint is just
-    a thin adapter that translates HTTP concerns into domain operations.
-    """
     log.info("POST /process-raw-data called")
     
     try:
@@ -80,11 +62,6 @@ async def process_raw_data(
 async def get_global_report_image(
     service: ReportingService = Depends(get_reporting_service)
 ):
-    """
-    Endpoint to generate and return a global summary report image.
-    
-    Delegates all work to the service layer.
-    """
     log.info("GET /global-report-image called")
     
     try:

@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 
 
 def test_root_endpoint(client: TestClient):
-    """Test root endpoint returns welcome message."""
     response = client.get("/")
     assert response.status_code == 200
     # Update expected response to match actual API response
@@ -19,11 +18,6 @@ def test_root_endpoint(client: TestClient):
 
 
 def test_process_raw_data_endpoint_success(client: TestClient, test_app):
-    """
-    Test successful data processing endpoint.
-
-    Uses FastAPI's dependency override mechanism.
-    """
     from api.routes.analysis import get_processing_service
     
     # Create mock service
@@ -48,7 +42,6 @@ def test_process_raw_data_endpoint_success(client: TestClient, test_app):
 
 
 def test_process_raw_data_endpoint_file_not_found(client: TestClient, test_app):
-    """Test endpoint handles FileNotFoundError correctly."""
     from api.routes.analysis import get_processing_service
     
     mock_service = MagicMock()
@@ -63,7 +56,6 @@ def test_process_raw_data_endpoint_file_not_found(client: TestClient, test_app):
 
 
 def test_process_raw_data_endpoint_invalid_data(client: TestClient, test_app):
-    """Test endpoint handles ValueError correctly."""
     from api.routes.analysis import get_processing_service
     
     mock_service = MagicMock()
@@ -78,11 +70,6 @@ def test_process_raw_data_endpoint_invalid_data(client: TestClient, test_app):
 
 
 def test_global_report_image_endpoint_success(client: TestClient, test_app, mocker):
-    """
-    Test successful report generation endpoint.
-
-    Properly mocks file system checks.
-    """
     from api.routes.analysis import get_reporting_service
     import io
     
@@ -128,7 +115,6 @@ def test_global_report_image_endpoint_success(client: TestClient, test_app, mock
 
 
 def test_global_report_image_endpoint_data_not_found(client: TestClient, test_app):
-    """Test endpoint handles missing processed data correctly."""
     from api.routes.analysis import get_reporting_service
     
     mock_service = MagicMock()

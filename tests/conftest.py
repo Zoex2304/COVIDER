@@ -1,9 +1,3 @@
-"""
-Pytest configuration file.
-
-This file defines shared fixtures for use across the entire test suite.
-"""
-
 import sys
 from pathlib import Path
 import pytest
@@ -25,12 +19,6 @@ except ImportError as e:
 
 @pytest.fixture(scope="function")
 def client() -> Generator[TestClient, None, None]:
-    """
-    Creates a FastAPI TestClient instance for API testing.
-    
-    This fixture is scoped to "function", meaning it will be created
-    fresh for each test. This ensures dependency_overrides are isolated.
-    """
     # Clear any existing overrides before each test
     app.dependency_overrides.clear()
     
@@ -43,11 +31,6 @@ def client() -> Generator[TestClient, None, None]:
 
 @pytest.fixture
 def test_app():
-    """
-    Fixture that provides direct access to the FastAPI app instance.
-    
-    Useful when tests need to override dependencies.
-    """
     app.dependency_overrides.clear()
     yield app
     app.dependency_overrides.clear()

@@ -1,9 +1,5 @@
 # File: src/utils/logger.py
 
-"""
-Configures the application-wide logger.
-"""
-
 import logging
 import logging.config
 import sys
@@ -14,13 +10,6 @@ from typing import Optional
 
 
 def setup_logging(log_dir: Optional[Path] = None, log_level: int = logging.INFO) -> None:
-    """
-    Configures the root logger for the application.
-
-    Args:
-        log_dir: The directory to store log files. If None, only logs to console.
-        log_level: The minimum logging level (e.g., logging.INFO, logging.DEBUG).
-    """
     logging_config = {
         "version": 1,
         "disable_existing_loggers": False,

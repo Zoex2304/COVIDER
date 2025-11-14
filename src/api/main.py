@@ -15,12 +15,6 @@ app.include_router(analysis.router, prefix="/api/v1")
 
 @app.get("/", tags=["Root"])
 async def read_root():
-    """
-    Root endpoint for health check.
-
-    Returns:
-        dict: Welcome message confirming API is running
-    """
     return {
         "message": "Selamat datang di COVID-19 Data Processing API",
         "version": "2.0.0",
@@ -30,10 +24,4 @@ async def read_root():
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """
-    Health check endpoint.
-
-    Returns:
-        dict: Health status of the API
-    """
     return {"status": "healthy"}

@@ -1,11 +1,5 @@
 # File: run.py
 
-"""
-Application entry point.
-
-This script starts the FastAPI server with proper configuration.
-"""
-
 import sys
 from pathlib import Path
 import uvicorn

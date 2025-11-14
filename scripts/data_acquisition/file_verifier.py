@@ -1,10 +1,3 @@
-"""
-File type verification and validation.
-
-This module is responsible for determining the actual type of downloaded files
-and validating their integrity.
-"""
-
 import logging
 from pathlib import Path
 
@@ -12,25 +5,7 @@ log = logging.getLogger(__name__)
 
 
 class FileTypeVerifier:
-    """
-    Verifies the actual type of a file by inspecting its content.
-
-    This class handles detection of misnamed files (e.g., ZIP files
-    incorrectly named with .csv extension).
-    """
-
     def is_zip_file(self, file_path: Path) -> bool:
-        """
-        Checks if a file is actually a ZIP archive by reading its magic number.
-
-        ZIP files begin with the magic number 'PK' (0x504B).
-
-        Args:
-            file_path: Path to the file to check.
-
-        Returns:
-            True if the file is a ZIP archive, False otherwise.
-        """
         if not file_path.exists():
             log.warning(f"File does not exist: {file_path}")
             return False
@@ -49,19 +24,6 @@ class FileTypeVerifier:
             return False
 
     def verify_csv(self, file_path: Path) -> tuple[bool, str]:
-        """
-        Verifies if a file is actually a valid CSV or text file.
-
-        Attempts to read the file as UTF-8 text and checks if it contains
-        readable content.
-
-        Args:
-            file_path: Path to the file to verify.
-
-        Returns:
-            Tuple of (is_valid, description) where is_valid is True if the
-            file can be read as text, and description provides details.
-        """
         if not file_path.exists():
             return False, "File does not exist"
 
