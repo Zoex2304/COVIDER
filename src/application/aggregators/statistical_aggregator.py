@@ -4,17 +4,28 @@ import logging
 import pandas as pd
 import numpy as np
 from typing import Dict, List
+from src.application.aggregators.data_validator import DataColumnValidator
 
 
 class StatisticalAggregator:
-    """Calculate statistical metrics and correlations"""
+    """
+    Calculate statistical metrics and correlations.
+    
+    This class adheres to Single Responsibility by focusing exclusively on
+    statistical calculations. It leverages DataColumnValidator to ensure
+    data completeness, maintaining loose coupling and high cohesion.
+    """
     
     def __init__(self):
         self._logger = logging.getLogger(self.__class__.__name__)
+        self._validator = DataColumnValidator()
     
     def calculate_global_metrics(self, data: pd.DataFrame) -> Dict:
         """Calculate comprehensive global statistics"""
         self._logger.info("Calculating global metrics")
+        
+        # Ensure derived columns exist (defensive programming)
+        data = self._validator.ensure_derived_columns(data)
         
         # Get latest data
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
@@ -39,6 +50,9 @@ class StatisticalAggregator:
         """Calculate mortality rates by country"""
         self._logger.info("Calculating mortality rates")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         
         mortality = latest.groupby("Country/Region").agg({
@@ -55,6 +69,9 @@ class StatisticalAggregator:
     def calculate_recovery_rates(self, data: pd.DataFrame) -> pd.DataFrame:
         """Calculate recovery rates by country"""
         self._logger.info("Calculating recovery rates")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         
@@ -73,6 +90,9 @@ class StatisticalAggregator:
         """Calculate correlation between metrics"""
         self._logger.info("Calculating correlation matrix")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
         # Use latest data per country
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         
@@ -90,6 +110,9 @@ class StatisticalAggregator:
     ) -> Dict:
         """Calculate distribution statistics for a metric"""
         self._logger.info(f"Calculating distribution stats for {metric}")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         values = latest.groupby("Country/Region")[metric].sum()
@@ -110,16 +133,34 @@ class StatisticalAggregator:
         self, 
         data: pd.DataFrame, 
         metric: str = "Confirmed",
-        threshold: float = 3.0
+        threshold: float = 2.0  # Changed from 3.0 to 2.0 for more sensitivity
     ) -> pd.DataFrame:
-        """Identify statistical outliers using z-score"""
+        """
+        Identify statistical outliers using z-score.
+        
+        Note: Changed default threshold from 3.0 to 2.0 to detect outliers
+        more effectively in datasets with high variance.
+        """
         self._logger.info(f"Identifying outliers for {metric}")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         country_values = latest.groupby("Country/Region")[metric].sum().reset_index()
         
+        # Calculate z-score only if we have enough data points and variance
+        if len(country_values) < 3:
+            self._logger.warning(f"Not enough data points for outlier detection: {len(country_values)}")
+            return pd.DataFrame(columns=["Country/Region", metric, "ZScore", "IsOutlier"])
+        
         mean = country_values[metric].mean()
         std = country_values[metric].std()
+        
+        # If standard deviation is zero or very small, no outliers exist
+        if std < 0.01:
+            self._logger.warning("Standard deviation too small for outlier detection")
+            return pd.DataFrame(columns=["Country/Region", metric, "ZScore", "IsOutlier"])
         
         country_values["ZScore"] = (country_values[metric] - mean) / std
         country_values["IsOutlier"] = country_values["ZScore"].abs() > threshold
@@ -133,6 +174,9 @@ class StatisticalAggregator:
     def calculate_growth_statistics(self, data: pd.DataFrame) -> Dict:
         """Calculate growth rate statistics"""
         self._logger.info("Calculating growth statistics")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         # Get data with growth rates
         if "ConfirmedGrowthRate" not in data.columns:
@@ -159,6 +203,9 @@ class StatisticalAggregator:
     def calculate_case_progression(self, data: pd.DataFrame) -> pd.DataFrame:
         """Calculate how cases progress from active to resolved"""
         self._logger.info("Calculating case progression")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         daily = data.groupby("ObservationDate").agg({
             "Confirmed": "sum",

@@ -4,17 +4,28 @@ import logging
 import pandas as pd
 from typing import Dict, List
 from datetime import datetime
+from src.application.aggregators.data_validator import DataColumnValidator
 
 
 class TemporalAggregator:
-    """Aggregate COVID data over time periods"""
+    """
+    Aggregate COVID data over time periods.
+    
+    This class follows the Single Responsibility Principle by focusing solely
+    on temporal aggregation operations. It delegates data validation to
+    DataColumnValidator to maintain separation of concerns.
+    """
     
     def __init__(self):
         self._logger = logging.getLogger(self.__class__.__name__)
+        self._validator = DataColumnValidator()
     
     def aggregate_daily_global(self, data: pd.DataFrame) -> pd.DataFrame:
         """Aggregate global statistics by day"""
         self._logger.info("Aggregating daily global statistics")
+        
+        # Ensure derived columns exist (defensive programming)
+        data = self._validator.ensure_derived_columns(data)
         
         daily = data.groupby("ObservationDate").agg({
             "Confirmed": "sum",
@@ -38,6 +49,9 @@ class TemporalAggregator:
         """Aggregate statistics by day and country"""
         self._logger.info("Aggregating daily by country")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
         daily_country = data.groupby(["ObservationDate", "Country/Region"]).agg({
             "Confirmed": "sum",
             "Deaths": "sum",
@@ -60,6 +74,15 @@ class TemporalAggregator:
         """Aggregate by week"""
         self._logger.info("Aggregating weekly statistics")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
+        # Ensure temporal columns exist
+        if "Year" not in data.columns or "WeekOfYear" not in data.columns:
+            data = data.copy()
+            data["Year"] = data["ObservationDate"].dt.year
+            data["WeekOfYear"] = data["ObservationDate"].dt.isocalendar().week
+        
         weekly = data.groupby(["Year", "WeekOfYear"]).agg({
             "Confirmed": "max",
             "Deaths": "max",
@@ -76,6 +99,15 @@ class TemporalAggregator:
     def aggregate_monthly(self, data: pd.DataFrame) -> pd.DataFrame:
         """Aggregate by month"""
         self._logger.info("Aggregating monthly statistics")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
+        # Ensure temporal columns exist
+        if "Year" not in data.columns or "Month" not in data.columns:
+            data = data.copy()
+            data["Year"] = data["ObservationDate"].dt.year
+            data["Month"] = data["ObservationDate"].dt.month
         
         monthly = data.groupby(["Year", "Month"]).agg({
             "Confirmed": "max",

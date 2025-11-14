@@ -3,17 +3,28 @@
 import logging
 import pandas as pd
 from typing import List, Dict
+from src.application.aggregators.data_validator import DataColumnValidator
 
 
 class GeographicalAggregator:
-    """Aggregate COVID data by geographical regions"""
+    """
+    Aggregate COVID data by geographical regions.
+    
+    This class maintains Single Responsibility by focusing on geographical
+    aggregation operations. It uses composition with DataColumnValidator
+    to ensure data integrity before performing aggregations.
+    """
     
     def __init__(self):
         self._logger = logging.getLogger(self.__class__.__name__)
+        self._validator = DataColumnValidator()
     
     def aggregate_by_country(self, data: pd.DataFrame) -> pd.DataFrame:
         """Get latest statistics by country"""
         self._logger.info("Aggregating by country")
+        
+        # Ensure derived columns exist (defensive programming)
+        data = self._validator.ensure_derived_columns(data)
         
         # Get latest date per country
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
@@ -53,6 +64,9 @@ class GeographicalAggregator:
         """Get latest statistics by province for a specific country"""
         self._logger.info(f"Aggregating provinces for {country}")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
         country_data = data[data["Country/Region"] == country]
         
         # Get latest date
@@ -80,6 +94,9 @@ class GeographicalAggregator:
         """Get full timeline for a specific country"""
         self._logger.info(f"Getting timeline for {country}")
         
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
+        
         country_data = data[data["Country/Region"] == country]
         
         timeline = country_data.groupby("ObservationDate").agg({
@@ -103,6 +120,9 @@ class GeographicalAggregator:
     ) -> pd.DataFrame:
         """Compare statistics across multiple countries"""
         self._logger.info(f"Comparing countries: {countries}")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         comparison_data = []
         
@@ -133,6 +153,9 @@ class GeographicalAggregator:
     def get_countries_summary(self, data: pd.DataFrame) -> Dict:
         """Get summary statistics across all countries"""
         self._logger.info("Generating countries summary")
+        
+        # Ensure derived columns exist
+        data = self._validator.ensure_derived_columns(data)
         
         latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
         
