@@ -1,5 +1,5 @@
 # File: src/api/routes/statistics.py
-# (Final version - uses container)
+# (Refactored for proper dependency injection testability)
 
 import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -14,10 +14,21 @@ router = APIRouter(
 )
 
 
+class StatisticsServiceDependency:
+    """Dependency provider for StatisticsService that can be overridden in tests."""
+    
+    def __call__(self) -> StatisticsService:
+        container = get_container()
+        return container.get_statistics_service()
+
+
+# Create singleton instance that can be replaced in tests
+_service_dependency = StatisticsServiceDependency()
+
+
 def get_service() -> StatisticsService:
-    container = get_container()
-    # PERBAIKAN: Ambil service dari container
-    return container.get_statistics_service()
+    """Wrapper that delegates to the dependency instance."""
+    return _service_dependency()
 
 
 @router.get("/global-metrics")

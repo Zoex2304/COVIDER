@@ -1,5 +1,6 @@
 # ===================================================================
 # File: src/api/routes/tables.py
+# FIXED: Date serialization and NaN handling
 # ===================================================================
 
 import logging
@@ -7,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
 from src.infrastructure.di.container import get_container
 import pandas as pd
+import numpy as np
 
 log = logging.getLogger(__name__)
 
@@ -14,6 +16,35 @@ router = APIRouter(
     prefix="/tables",
     tags=["Tables"]
 )
+
+
+def safe_date_convert(date_obj):
+    """Safely convert date to string."""
+    if date_obj is None or pd.isna(date_obj):
+        return None
+    if isinstance(date_obj, str):
+        return date_obj
+    if hasattr(date_obj, 'strftime'):
+        return date_obj.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        return pd.Timestamp(date_obj).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return str(date_obj)
+
+
+def clean_record(record: dict) -> dict:
+    """Clean a record by replacing NaN with None and converting dates."""
+    cleaned = {}
+    for key, value in record.items():
+        # Handle NaN values
+        if isinstance(value, float) and (np.isnan(value) or np.isinf(value)):
+            cleaned[key] = None
+        # Handle date columns
+        elif 'date' in key.lower() or 'update' in key.lower():
+            cleaned[key] = safe_date_convert(value)
+        else:
+            cleaned[key] = value
+    return cleaned
 
 
 @router.get("/all-data")
@@ -45,14 +76,9 @@ async def get_all_data(
         
         paginated = latest.iloc[start_idx:end_idx]
         
-        # Convert to dict
+        # Convert to dict and clean
         result = paginated.to_dict(orient="records")
-        
-        # Format dates
-        for record in result:
-            for date_col in ["ObservationDate", "Last Update"]:
-                if date_col in record and pd.notna(record[date_col]):
-                    record[date_col] = pd.to_datetime(record[date_col]).strftime("%Y-%m-%d %H:%M:%S")
+        result = [clean_record(record) for record in result]
         
         return {
             "status": "success",
@@ -67,7 +93,7 @@ async def get_all_data(
     
     except Exception as e:
         log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 
 @router.get("/countries-list")
@@ -110,7 +136,14 @@ async def get_daily_summary(
             # Get latest date
             latest_date = data["ObservationDate"].max()
             daily_data = data[data["ObservationDate"] == latest_date]
-            date = latest_date.strftime("%Y-%m-%d")
+            
+            # FIXED: Safe date conversion
+            if isinstance(latest_date, str):
+                date = latest_date
+            elif hasattr(latest_date, 'strftime'):
+                date = latest_date.strftime("%Y-%m-%d")
+            else:
+                date = pd.Timestamp(latest_date).strftime("%Y-%m-%d")
         
         if daily_data.empty:
             raise HTTPException(status_code=404, detail="No data for specified date")
@@ -123,6 +156,7 @@ async def get_daily_summary(
         }).reset_index()
         
         result = summary.to_dict(orient="records")
+        result = [clean_record(record) for record in result]
         
         return {
             "status": "success",
@@ -135,7 +169,7 @@ async def get_daily_summary(
         raise
     except Exception as e:
         log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 
 @router.get("/country-timeline/{country_name}")
@@ -163,9 +197,8 @@ async def get_country_timeline_table(
         
         result = timeline.to_dict(orient="records")
         
-        for record in result:
-            if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+        # FIXED: Clean records with safe date conversion
+        result = [clean_record(record) for record in result]
         
         return {
             "status": "success",
@@ -178,4 +211,4 @@ async def get_country_timeline_table(
         raise
     except Exception as e:
         log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")

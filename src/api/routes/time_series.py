@@ -1,8 +1,9 @@
 # File: src/api/routes/time_series.py
+# (Refactored for proper dependency injection testability)
 
 import logging
 import pandas as pd
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends
 from typing import Optional
 from src.application.services.time_series_service import TimeSeriesService
 from src.infrastructure.di.container import get_container
@@ -15,9 +16,23 @@ router = APIRouter(
 )
 
 
+# CRITICAL: Make this a callable class, not a function
+# This allows proper override in tests
+class TimeSeriesServiceDependency:
+    """Dependency provider for TimeSeriesService that can be overridden in tests."""
+    
+    def __call__(self) -> TimeSeriesService:
+        container = get_container()
+        return container.get_time_series_service()
+
+
+# Create singleton instance that can be replaced in tests
+_service_dependency = TimeSeriesServiceDependency()
+
+
 def get_service() -> TimeSeriesService:
-    container = get_container()
-    return container.get_time_series_service()
+    """Wrapper that delegates to the dependency instance."""
+    return _service_dependency()
 
 
 @router.get("/global")
@@ -37,13 +52,10 @@ async def get_global_timeline(
         for record in result:
             if "ObservationDate" in record:
                 date_value = record["ObservationDate"]
-                # Check if it's already a string
                 if isinstance(date_value, str):
                     record["ObservationDate"] = date_value
-                # If it's a datetime/Timestamp, convert it
                 elif hasattr(date_value, 'strftime'):
                     record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
-                # If it's a pandas Timestamp (which might be converted to int), handle it
                 elif isinstance(date_value, (int, float)):
                     record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
         

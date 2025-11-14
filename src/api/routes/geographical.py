@@ -1,4 +1,5 @@
 # File: src/api/routes/geographical.py
+# (Refactored for proper dependency injection testability)
 
 import logging
 import pandas as pd
@@ -15,9 +16,21 @@ router = APIRouter(
 )
 
 
+class GeographicalServiceDependency:
+    """Dependency provider for GeographicalService that can be overridden in tests."""
+    
+    def __call__(self) -> GeographicalService:
+        container = get_container()
+        return container.get_geographical_service()
+
+
+# Create singleton instance that can be replaced in tests
+_service_dependency = GeographicalServiceDependency()
+
+
 def get_service() -> GeographicalService:
-    container = get_container()
-    return container.get_geographical_service()
+    """Wrapper that delegates to the dependency instance."""
+    return _service_dependency()
 
 
 @router.get("/countries-summary")

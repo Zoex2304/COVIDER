@@ -1,13 +1,12 @@
 # ===================================================================
 # File: src/api/routes/dashboard.py
-# (Final version - uses Dependency Injection)
+# FIXED: Date arithmetic and serialization
 # ===================================================================
 
 import logging
 from fastapi import APIRouter, HTTPException, Depends
 from src.infrastructure.di.container import get_container
 import pandas as pd
-# PERBAIKAN: Impor service di level atas
 from src.application.services.statistics_service import StatisticsService
 from src.application.services.geographical_service import GeographicalService
 from src.application.services.time_series_service import TimeSeriesService
@@ -21,49 +20,75 @@ router = APIRouter(
     tags=["Dashboard"]
 )
 
-# PERBAIKAN: Buat 'depends' untuk setiap service
+
 def get_stats_service() -> StatisticsService:
     return get_container().get_statistics_service()
+
 
 def get_geo_service() -> GeographicalService:
     return get_container().get_geographical_service()
 
+
 def get_ts_service() -> TimeSeriesService:
     return get_container().get_time_series_service()
 
+
 def get_source_repo() -> DataSourceRepository:
     return get_container().get_source_repository()
+
+
+def safe_date_convert(date_obj):
+    """Safely convert date to string."""
+    if date_obj is None or pd.isna(date_obj):
+        return None
+    if isinstance(date_obj, str):
+        return date_obj
+    if hasattr(date_obj, 'strftime'):
+        return date_obj.strftime("%Y-%m-%d")
+    try:
+        return pd.Timestamp(date_obj).strftime("%Y-%m-%d")
+    except Exception:
+        return str(date_obj)
 
 
 @router.get("/summary")
 async def get_dashboard_summary(
     stats_service: StatisticsService = Depends(get_stats_service),
     geo_service: GeographicalService = Depends(get_geo_service),
-    ts_service: TimeSeriesService = Depends(get_ts_service)
+    repo: DataSourceRepository = Depends(get_source_repo)
 ):
     """Get comprehensive dashboard summary"""
     log.info("GET /dashboard/summary called")
     
     try:
-        # PERBAIKAN: Gunakan service yang di-inject
         global_metrics = stats_service.get_global_metrics("covid_19_processed.csv")
         top_countries = geo_service.get_top_countries("covid_19_processed.csv", n=10)
-        date_range = ts_service.get_time_range("covid_19_processed.csv")
+        
+        # FIXED: Load data and get date range safely
+        data = repo.load_processed_data("covid_19_processed.csv")
+        
+        # Ensure ObservationDate is datetime
+        if not pd.api.types.is_datetime64_any_dtype(data["ObservationDate"]):
+            data["ObservationDate"] = pd.to_datetime(data["ObservationDate"])
+        
+        start_date = data["ObservationDate"].min()
+        end_date = data["ObservationDate"].max()
+        total_days = (end_date - start_date).days
         
         return {
             "status": "success",
             "global_metrics": global_metrics,
             "top_countries": top_countries.to_dict(orient="records")[:10],
             "date_range": {
-                "start": date_range["start_date"].strftime("%Y-%m-%d"),
-                "end": date_range["end_date"].strftime("%Y-%m-%d"),
-                "days": date_range["total_days"]
+                "start": safe_date_convert(start_date),
+                "end": safe_date_convert(end_date),
+                "days": int(total_days)
             }
         }
     
     except Exception as e:
         log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 
 @router.get("/kpis")
@@ -74,7 +99,6 @@ async def get_kpis(
     log.info("GET /dashboard/kpis called")
     
     try:
-        # PERBAIKAN: Gunakan service yang di-inject
         metrics = stats_service.get_global_metrics("covid_19_processed.csv")
         
         kpis = [
@@ -135,8 +159,11 @@ async def get_recent_updates(
     log.info("GET /dashboard/recent-updates called")
     
     try:
-        # PERBAIKAN: Gunakan repo yang di-inject
         data = repo.load_processed_data("covid_19_processed.csv")
+        
+        # FIXED: Ensure ObservationDate is datetime
+        if not pd.api.types.is_datetime64_any_dtype(data["ObservationDate"]):
+            data["ObservationDate"] = pd.to_datetime(data["ObservationDate"])
         
         # Get last 7 days
         latest_date = data["ObservationDate"].max()
@@ -152,9 +179,10 @@ async def get_recent_updates(
         
         result = daily_totals.to_dict(orient="records")
         
+        # FIXED: Convert dates safely
         for record in result:
             if "ObservationDate" in record:
-                record["ObservationDate"] = record["ObservationDate"].strftime("%Y-%m-%d")
+                record["ObservationDate"] = safe_date_convert(record["ObservationDate"])
         
         return {
             "status": "success",
@@ -163,4 +191,4 @@ async def get_recent_updates(
     
     except Exception as e:
         log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")

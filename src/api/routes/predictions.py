@@ -1,9 +1,10 @@
 # ===================================================================
 # File: src/api/routes/predictions.py
-# (Diperbarui untuk menggunakan container)
+# (Refactored for proper dependency injection testability)
 # ===================================================================
 
 import logging
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import FileResponse
 from src.application.services.prediction_service import PredictionService
@@ -18,9 +19,23 @@ router = APIRouter(
     tags=["Predictions"]
 )
 
+
+class PredictionServiceDependency:
+    """Dependency provider for PredictionService that can be overridden in tests."""
+    
+    def __call__(self) -> PredictionService:
+        container = get_container()
+        return container.get_prediction_service()
+
+
+# Create singleton instance that can be replaced in tests
+_service_dependency = PredictionServiceDependency()
+
+
 def get_prediction_service() -> PredictionService:
-    container = get_container()
-    return container.get_prediction_service()
+    """Wrapper that delegates to the dependency instance."""
+    return _service_dependency()
+
 
 @router.get("/country/{country_name}")
 async def get_country_prediction(
@@ -31,6 +46,15 @@ async def get_country_prediction(
 ):
     """
     Get future case predictions for a specific country.
+    
+    Args:
+        country_name: Name of the country
+        days: Number of days to predict (1-30)
+        format: Output format ('json' or 'chart')
+        service: Injected PredictionService instance
+        
+    Returns:
+        JSON response with predictions or PNG chart
     """
     log.info(f"GET /predictions/country/{country_name}?days={days}&format={format}")
     
@@ -63,12 +87,26 @@ async def get_country_prediction(
             )
 
         # Default to JSON
+        # FIX: Ensure date is converted to string properly
+        last_date = prediction_result.historical_data.index.max()
+        
+        # Handle different date types
+        if isinstance(last_date, str):
+            last_date_str = last_date
+        elif isinstance(last_date, pd.Timestamp):
+            last_date_str = last_date.strftime("%Y-%m-%d")
+        elif hasattr(last_date, 'strftime'):
+            last_date_str = last_date.strftime("%Y-%m-%d")
+        else:
+            # Fallback: convert to pandas Timestamp first
+            last_date_str = pd.Timestamp(last_date).strftime("%Y-%m-%d")
+        
         return {
             "status": "success",
             "country": country_name,
             "days_predicted": days,
             "predictions": prediction_result.predicted_data.to_dict(),
-            "last_actual_date": prediction_result.historical_data.index.max().strftime("%Y-%m-%d"),
+            "last_actual_date": last_date_str,
             "last_actual_value": int(prediction_result.historical_data.iloc[-1])
         }
 
