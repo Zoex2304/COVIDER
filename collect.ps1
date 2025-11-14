@@ -47,7 +47,7 @@ $content
 "@
 }
 
-$ExcludeFoldersRegex = "venv|\.venv|env|node_modules|\.git|\.github|\.idea|\.vscode|__pycache__|vendor|dist|build|logs|\.gradle|\.mvn"
+$ExcludeFoldersRegex = "data|venv|\.venv|env|node_modules|\.git|\.github|\.idea|\.vscode|__pycache__|vendor|dist|build|logs|\.gradle|\.mvn|docs|.vscode|.pytest_cache"
 $ExcludeExtensions = @(".ps1",".exe",".dll",".so",".zip",".tar",".gz",".7z",".rar",".jpg",".jpeg",".png",".gif",".mp4",".mp3",".avi",".mov",".sqlite",".db")
 
 $root = Get-RootFolder
