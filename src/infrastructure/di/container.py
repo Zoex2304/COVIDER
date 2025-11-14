@@ -4,6 +4,7 @@
 # ===================================================================
 
 from pathlib import Path
+from application.services.advanced_analytics_service import AdvancedAnalyticsService
 from src.config import settings
 from src.infrastructure.io.csv_io import CsvDataReader, CsvDataWriter
 from src.infrastructure.io.image_io import PngImageWriter
@@ -17,8 +18,6 @@ from src.application.reports.global_report_generator import GlobalSummaryReportG
 from src.application.services.data_processing_service import CovidDataProcessingService
 from src.application.services.reporting_service import CovidReportingService
 from src.application.services.prediction_service import PredictionService
-
-# 1. Impor service baru lainnya
 from src.application.services.time_series_service import TimeSeriesService
 from src.application.services.geographical_service import GeographicalService
 from src.application.services.statistics_service import StatisticsService
@@ -28,6 +27,7 @@ from src.application.services.visualization_service import VisualizationService
 class DependencyContainer:
     def __init__(self):
         self._instances = {}
+        self._advanced_analytics_service = None
 
     def get_data_processing_service(self) -> CovidDataProcessingService:
         key = "data_processing_service"
@@ -53,6 +53,15 @@ class DependencyContainer:
             )
 
         return self._instances[key]
+    
+    def get_advanced_analytics_service(self) -> 'AdvancedAnalyticsService':
+        """Get or create AdvancedAnalyticsService singleton."""
+        if self._advanced_analytics_service is None:
+            from src.application.services.advanced_analytics_service import AdvancedAnalyticsService
+            self._advanced_analytics_service = AdvancedAnalyticsService(
+                self.get_source_repository()
+            )
+        return self._advanced_analytics_service
 
     def get_prediction_service(self) -> PredictionService:
         key = "prediction_service"
@@ -64,9 +73,9 @@ class DependencyContainer:
             
         return self._instances[key]
 
-    # 2. Tambahkan factory method untuk service baru
     def get_time_series_service(self) -> TimeSeriesService:
         key = "time_series_service"
+        
         if key not in self._instances:
             self._instances[key] = TimeSeriesService(
                 self.get_source_repository()
@@ -75,6 +84,7 @@ class DependencyContainer:
 
     def get_geographical_service(self) -> GeographicalService:
         key = "geographical_service"
+        
         if key not in self._instances:
             self._instances[key] = GeographicalService(
                 self.get_source_repository()
@@ -83,6 +93,7 @@ class DependencyContainer:
 
     def get_statistics_service(self) -> StatisticsService:
         key = "statistics_service"
+        
         if key not in self._instances:
             self._instances[key] = StatisticsService(
                 self.get_source_repository()
@@ -91,6 +102,7 @@ class DependencyContainer:
 
     def get_visualization_service(self) -> VisualizationService:
         key = "visualization_service"
+        
         if key not in self._instances:
             self._instances[key] = VisualizationService(
                 self.get_source_repository(),
@@ -98,7 +110,6 @@ class DependencyContainer:
             )
         return self._instances[key]
 
-    # ... (sisa file: get_source_repository, get_persistence_repository, dll, tetap sama) ...
     def get_source_repository(self) -> FileDataSourceRepository:
         key = "source_repository"
 
@@ -146,7 +157,6 @@ class DependencyContainer:
         return self._instances[key]
 
     # Private factory methods for lower-level components
-
     def _create_raw_reader(self) -> CsvDataReader:
         return CsvDataReader(base_path=settings.RAW_DATA_DIR)
 

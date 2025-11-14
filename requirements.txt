@@ -21,3 +21,20 @@ kaggle
 pytest
 pytest-mock
 httpx # For testing FastAPI endpoints
+
+
+
+
+
+# Machine Learning & Advanced Statistics
+scikit-learn
+scipy
+
+# Change Point Detection
+ruptures
+
+# Network Analysis (optional - for future network graph viz)
+networkx
+
+# Enhanced Visualization
+seaborn

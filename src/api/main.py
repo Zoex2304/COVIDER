@@ -17,6 +17,7 @@ from .routes import dashboard
 # Impor rute baru
 from .routes import predictions
 from .routes import comparisons
+from .routes import advanced_analytics
 
 app = FastAPI(
     title="COVID-19 Data Processing API",
@@ -44,6 +45,7 @@ app.include_router(dashboard.router, prefix="/api/v1")
 # Tambahkan router baru
 app.include_router(predictions.router, prefix="/api/v1")
 app.include_router(comparisons.router, prefix="/api/v1")
+app.include_router(advanced_analytics.router, prefix="/api/v1")
 
 
 @app.get("/", tags=["Root"])
