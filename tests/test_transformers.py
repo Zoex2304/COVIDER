@@ -1,13 +1,14 @@
 # ===================================================================
-# File: tests/test_transformers_enhanced.py
-# (File tes baru untuk transformer 260 baris Anda)
+# File: tests/test_transformers.py
+# (Nama file ini diganti dari test_transformers_enhanced.py
+# dan diperbarui untuk memperbaiki assertion 'test_add_daily_changes')
 # ===================================================================
 
 import pytest
 import pandas as pd
 import numpy as np
-from datetime import datetime
 from src.application.transformers.covid_data_transformer import CovidDataTransformer, TimeSeriesTransformer
+from datetime import datetime
 
 # sample_raw_data fixture diambil dari conftest.py
 
@@ -47,14 +48,16 @@ class TestCovidDataTransformer:
 
     def test_calculate_derived_metrics(self, transformed_data):
         """Tes metrik turunan (Active, CFR)."""
-        # Cek baris 1 (Anhui, 22 Jan): 1 Conf, 0 Death, 0 Rec
+        # Data sudah disortir: (Anhui, 22 Jan), (Anhui, 23 Jan), (Anhui, 24 Jan), (Beijing, 22 Jan), (Beijing, 23 Jan)
+        
+        # Cek baris 0 (Anhui, 22 Jan): 1 Conf, 0 Death, 0 Rec
         assert transformed_data["Active"].iloc[0] == 1
-        # Cek baris terakhir (Anhui, 24 Jan): 15 Conf, 0 Death, 2 Rec
-        assert transformed_data["Active"].iloc[4] == 13
+        # Cek baris 2 (Anhui, 24 Jan): 15 Conf, 0 Death, 2 Rec
+        assert transformed_data["Active"].iloc[2] == 13
         assert "CFR" in transformed_data.columns
         assert "RecoveryRate" in transformed_data.columns
-        # Cek baris terakhir: 2/15 = 13.33%
-        assert transformed_data["RecoveryRate"].iloc[4] == 13.33
+        # Cek baris 2: 2/15 = 13.33%
+        assert transformed_data["RecoveryRate"].iloc[2] == 13.33
 
     def test_active_cases_non_negative(self, transformer):
         """Tes active cases tidak boleh negatif."""
@@ -74,31 +77,21 @@ class TestTimeSeriesTransformer:
         
         assert "DailyConfirmed" in data_with_daily.columns
         assert "DailyDeaths" in data_with_daily.columns
+
+        # Data sudah disortir: (Anhui, 22 Jan), (Anhui, 23 Jan), (Anhui, 24 Jan), (Beijing, 22 Jan), (Beijing, 23 Jan)
+
+        # Cek Anhui 23 Jan (iloc 1): 9 Conf (sebelumnya 1) -> Daily = 8
+        assert data_with_daily["DailyConfirmed"].iloc[1] == 8
         
-        # Cek Anhui 23 Jan: 9 Conf (sebelumnya 1) -> Daily = 8
-        anhui_23 = data_with_daily[
-            (data_with_daily["Province/State"] == "Anhui") & 
-            (data_with_daily["ObservationDate"] == "2020-01-23")
-        ]
-        assert anhui_23["DailyConfirmed"].iloc[0] == 8
+        # Cek Anhui 24 Jan (iloc 2): 15 Conf (sebelumnya 9) -> Daily = 6
+        assert data_with_daily["DailyConfirmed"].iloc[2] == 6
         
-        # Cek Anhui 24 Jan: 15 Conf (sebelumnya 9) -> Daily = 6
-        anhui_24 = data_with_daily[
-            (data_with_daily["Province/State"] == "Anhui") & 
-            (data_with_daily["ObservationDate"] == "2020-01-24")
-        ]
-        assert anhui_24["DailyConfirmed"].iloc[0] == 6
+        # Cek Beijing 23 Jan (iloc 4): 22 Conf (sebelumnya 14) -> Daily = 8
+        assert data_with_daily["DailyConfirmed"].iloc[4] == 8
         
-        # Cek Beijing 23 Jan: 22 Conf (sebelumnya 14) -> Daily = 8
-        beijing_23 = data_with_daily[
-            (data_with_daily["Province/State"] == "Beijing") & 
-            (data_with_daily["ObservationDate"] == "2020-01-23")
-        ]
-        assert beijing_23["DailyConfirmed"].iloc[0] == 8
-        
-        # Cek hari pertama harus 0 (karena fillna(0))
+        # PERBAIKAN: Cek hari pertama harus 0 (karena fillna(0))
         assert data_with_daily["DailyConfirmed"].iloc[0] == 0 # Anhui 22 Jan
-        assert data_with_daily["DailyConfirmed"].iloc[1] == 0 # Beijing 22 Jan
+        assert data_with_daily["DailyConfirmed"].iloc[3] == 0 # Beijing 22 Jan (ini adalah iloc 3 setelah di-sort)
 
     def test_daily_changes_non_negative(self, ts_transformer):
         """Tes kasus harian tidak boleh negatif (karena koreksi data)."""
@@ -124,12 +117,8 @@ class TestTimeSeriesTransformer:
         
         assert "ConfirmedGrowthRate" in data_with_growth.columns
         
-        # Cek Anhui 23 Jan: (9-1)/1 * 100 = 800%
-        anhui_23 = data_with_growth[
-            (data_with_growth["Province/State"] == "Anhui") & 
-            (data_with_growth["ObservationDate"] == "2020-01-23")
-        ]
-        assert anhui_23["ConfirmedGrowthRate"].iloc[0] == 800.0
+        # Cek Anhui 23 Jan (iloc 1): (9-1)/1 * 100 = 800%
+        assert data_with_growth["ConfirmedGrowthRate"].iloc[1] == 800.0
         
         # Cek hari pertama (rate 0)
         assert data_with_growth["ConfirmedGrowthRate"].iloc[0] == 0.0

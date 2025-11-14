@@ -1,4 +1,5 @@
 # File: src/api/routes/statistics.py
+# (Diperbarui untuk menggunakan container)
 
 import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -15,7 +16,8 @@ router = APIRouter(
 
 def get_service() -> StatisticsService:
     container = get_container()
-    return StatisticsService(container.get_source_repository())
+    # PERBAIKAN: Ambil service dari container
+    return container.get_statistics_service()
 
 
 @router.get("/global-metrics")

@@ -1,4 +1,5 @@
 # File: tests/test_api.py
+# (Diperbarui untuk mencocokkan response API v3.0)
 
 import pytest
 from pathlib import Path
@@ -9,12 +10,13 @@ from fastapi.testclient import TestClient
 def test_root_endpoint(client: TestClient):
     response = client.get("/")
     assert response.status_code == 200
-    # Update expected response to match actual API response
-    assert response.json() == {
-        "message": "Selamat datang di COVID-19 Data Processing API",
-        "version": "2.0.0",
-        "status": "operational",
-    }
+    
+    # PERBAIKAN: Sesuaikan dengan response v3.0 dari main.py
+    json_data = response.json()
+    assert json_data["message"] == "Welcome to COVID-19 Data Processing API v3.0"
+    assert json_data["version"] == "3.0.0"
+    assert "endpoints" in json_data
+    assert "predictions" in json_data["endpoints"] # Cek endpoint baru
 
 
 def test_process_raw_data_endpoint_success(client: TestClient, test_app):

@@ -1,11 +1,18 @@
 # ===================================================================
 # File: src/api/routes/dashboard.py
+# (Diperbarui untuk menggunakan Dependency Injection)
 # ===================================================================
 
 import logging
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from src.infrastructure.di.container import get_container
 import pandas as pd
+# PERBAIKAN: Impor service di level atas
+from src.application.services.statistics_service import StatisticsService
+from src.application.services.geographical_service import GeographicalService
+from src.application.services.time_series_service import TimeSeriesService
+from src.domain.repositories import DataSourceRepository
+
 
 log = logging.getLogger(__name__)
 
@@ -14,24 +21,31 @@ router = APIRouter(
     tags=["Dashboard"]
 )
 
+# PERBAIKAN: Buat 'depends' untuk setiap service
+def get_stats_service() -> StatisticsService:
+    return get_container().get_statistics_service()
+
+def get_geo_service() -> GeographicalService:
+    return get_container().get_geographical_service()
+
+def get_ts_service() -> TimeSeriesService:
+    return get_container().get_time_series_service()
+
+def get_source_repo() -> DataSourceRepository:
+    return get_container().get_source_repository()
+
 
 @router.get("/summary")
-async def get_dashboard_summary():
+async def get_dashboard_summary(
+    stats_service: StatisticsService = Depends(get_stats_service),
+    geo_service: GeographicalService = Depends(get_geo_service),
+    ts_service: TimeSeriesService = Depends(get_ts_service)
+):
     """Get comprehensive dashboard summary"""
     log.info("GET /dashboard/summary called")
     
     try:
-        from src.application.services.statistics_service import StatisticsService
-        from src.application.services.geographical_service import GeographicalService
-        from src.application.services.time_series_service import TimeSeriesService
-        
-        container = get_container()
-        
-        stats_service = StatisticsService(container.get_source_repository())
-        geo_service = GeographicalService(container.get_source_repository())
-        ts_service = TimeSeriesService(container.get_source_repository())
-        
-        # Get various metrics
+        # PERBAIKAN: Gunakan service yang di-inject
         global_metrics = stats_service.get_global_metrics("covid_19_processed.csv")
         top_countries = geo_service.get_top_countries("covid_19_processed.csv", n=10)
         date_range = ts_service.get_time_range("covid_19_processed.csv")
@@ -53,16 +67,14 @@ async def get_dashboard_summary():
 
 
 @router.get("/kpis")
-async def get_kpis():
+async def get_kpis(
+    stats_service: StatisticsService = Depends(get_stats_service)
+):
     """Get Key Performance Indicators"""
     log.info("GET /dashboard/kpis called")
     
     try:
-        from src.application.services.statistics_service import StatisticsService
-        
-        container = get_container()
-        stats_service = StatisticsService(container.get_source_repository())
-        
+        # PERBAIKAN: Gunakan service yang di-inject
         metrics = stats_service.get_global_metrics("covid_19_processed.csv")
         
         kpis = [
@@ -116,13 +128,15 @@ async def get_kpis():
 
 
 @router.get("/recent-updates")
-async def get_recent_updates():
+async def get_recent_updates(
+    repo: DataSourceRepository = Depends(get_source_repo)
+):
     """Get recent data updates"""
     log.info("GET /dashboard/recent-updates called")
     
     try:
-        container = get_container()
-        data = container.get_source_repository().load_processed_data("covid_19_processed.csv")
+        # PERBAIKAN: Gunakan repo yang di-inject
+        data = repo.load_processed_data("covid_19_processed.csv")
         
         # Get last 7 days
         latest_date = data["ObservationDate"].max()

@@ -1,4 +1,5 @@
 # File: tests/test_services.py
+# (Diperbarui untuk memperbaiki pesan error regex)
 
 import pytest
 import pandas as pd
@@ -104,8 +105,8 @@ class TestCovidDataProcessingService:
             transformer=mock_transformer
         )
         
-        # Should raise ValueError
-        with pytest.raises(ValueError, match="raw data is empty"):
+        # PERBAIKAN: Sesuaikan regex agar cocok (case-sensitive)
+        with pytest.raises(ValueError, match="Raw data is empty"):
             service.process_raw_data("input.csv", "output.csv")
         
         # Transformer should not be called
@@ -126,8 +127,8 @@ class TestCovidDataProcessingService:
             transformer=mock_transformer
         )
         
-        # Should raise ValueError
-        with pytest.raises(ValueError, match="processed data is empty"):
+        # PERBAIKAN: Sesuaikan regex agar cocok
+        with pytest.raises(ValueError, match="Processed data is empty after transformation"):
             service.process_raw_data("input.csv", "output.csv")
         
         # Persistence should not be called

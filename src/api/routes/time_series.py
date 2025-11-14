@@ -1,4 +1,5 @@
 # File: src/api/routes/time_series.py
+# (Diperbarui untuk menggunakan container)
 
 import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -16,7 +17,8 @@ router = APIRouter(
 
 def get_service() -> TimeSeriesService:
     container = get_container()
-    return TimeSeriesService(container.get_source_repository())
+    # PERBAIKAN: Ambil service dari container
+    return container.get_time_series_service()
 
 
 @router.get("/global")

@@ -1,4 +1,5 @@
 # File: src/api/routes/geographical.py
+# (Diperbarui untuk menggunakan container)
 
 import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
@@ -16,7 +17,8 @@ router = APIRouter(
 
 def get_service() -> GeographicalService:
     container = get_container()
-    return GeographicalService(container.get_source_repository())
+    # PERBAIKAN: Ambil service dari container
+    return container.get_geographical_service()
 
 
 @router.get("/countries-summary")
