@@ -1,5 +1,6 @@
 # ===================================================================
 # File: src/api/main.py
+# (File dimodifikasi untuk menambah rute baru)
 # ===================================================================
 
 from fastapi import FastAPI
@@ -13,6 +14,9 @@ from .routes import statistics
 from .routes import visualizations
 from .routes import tables
 from .routes import dashboard
+# Impor rute baru
+from .routes import predictions
+from .routes import comparisons
 
 app = FastAPI(
     title="COVID-19 Data Processing API",
@@ -37,6 +41,9 @@ app.include_router(statistics.router, prefix="/api/v1")
 app.include_router(visualizations.router, prefix="/api/v1")
 app.include_router(tables.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
+# Tambahkan router baru
+app.include_router(predictions.router, prefix="/api/v1")
+app.include_router(comparisons.router, prefix="/api/v1")
 
 
 @app.get("/", tags=["Root"])
@@ -51,7 +58,9 @@ async def read_root():
             "geographical_analysis": "Compare statistics by country/region",
             "statistical_analysis": "Advanced statistical metrics and correlations",
             "visualizations": "Generate comprehensive charts and dashboards",
-            "data_tables": "Paginated data access for frontend tables"
+            "data_tables": "Paginated data access for frontend tables",
+            "predictions": "Simple predictive forecasting",
+            "comparisons": "Generate comparison charts"
         },
         "endpoints": {
             "analysis": "/api/v1/analysis",
@@ -60,7 +69,9 @@ async def read_root():
             "statistics": "/api/v1/statistics",
             "visualizations": "/api/v1/visualizations",
             "tables": "/api/v1/tables",
-            "dashboard": "/api/v1/dashboard"
+            "dashboard": "/api/v1/dashboard",
+            "predictions": "/api/v1/predictions",
+            "comparisons": "/api/v1/comparisons"
         },
         "documentation": {
             "swagger": "/docs",
@@ -126,6 +137,13 @@ async def api_info():
                 "GET /api/v1/dashboard/summary": "Get dashboard summary",
                 "GET /api/v1/dashboard/kpis": "Get KPIs",
                 "GET /api/v1/dashboard/recent-updates": "Get recent updates"
+            },
+            "Predictions": {
+                "GET /api/v1/predictions/country/{country_name}": "Get case predictions"
+            },
+            "Comparisons": {
+                "GET /api/v1/comparisons/timeline-chart": "Get country comparison timeline chart",
+                "GET /api/v1/comparisons/composition-chart": "Get case composition chart"
             }
         }
     }

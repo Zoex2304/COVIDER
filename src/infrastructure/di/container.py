@@ -1,4 +1,7 @@
+# ===================================================================
 # File: src/infrastructure/di/container.py
+# (Final version - registers all new services)
+# ===================================================================
 
 from pathlib import Path
 from src.config import settings
@@ -14,11 +17,19 @@ from src.application.reports.global_report_generator import GlobalSummaryReportG
 from src.application.services.data_processing_service import CovidDataProcessingService
 from src.application.services.reporting_service import CovidReportingService
 
+# Import all new services
+from src.application.services.prediction_service import PredictionService
+from src.application.services.time_series_service import TimeSeriesService
+from src.application.services.geographical_service import GeographicalService
+from src.application.services.statistics_service import StatisticsService
+from src.application.services.visualization_service import VisualizationService
+
 
 class DependencyContainer:
     def __init__(self):
         self._instances = {}
 
+    # Core services
     def get_data_processing_service(self) -> CovidDataProcessingService:
         key = "data_processing_service"
 
@@ -44,6 +55,59 @@ class DependencyContainer:
 
         return self._instances[key]
 
+    # New analytical services
+    def get_prediction_service(self) -> PredictionService:
+        key = "prediction_service"
+        
+        if key not in self._instances:
+            self._instances[key] = PredictionService(
+                source_repository=self.get_source_repository()
+            )
+            
+        return self._instances[key]
+
+    def get_time_series_service(self) -> TimeSeriesService:
+        key = "time_series_service"
+        
+        if key not in self._instances:
+            self._instances[key] = TimeSeriesService(
+                source_repository=self.get_source_repository()
+            )
+            
+        return self._instances[key]
+
+    def get_geographical_service(self) -> GeographicalService:
+        key = "geographical_service"
+        
+        if key not in self._instances:
+            self._instances[key] = GeographicalService(
+                source_repository=self.get_source_repository()
+            )
+            
+        return self._instances[key]
+
+    def get_statistics_service(self) -> StatisticsService:
+        key = "statistics_service"
+        
+        if key not in self._instances:
+            self._instances[key] = StatisticsService(
+                source_repository=self.get_source_repository()
+            )
+            
+        return self._instances[key]
+
+    def get_visualization_service(self) -> VisualizationService:
+        key = "visualization_service"
+        
+        if key not in self._instances:
+            self._instances[key] = VisualizationService(
+                source_repository=self.get_source_repository(),
+                persistence_repository=self.get_persistence_repository()
+            )
+            
+        return self._instances[key]
+
+    # Infrastructure components
     def get_source_repository(self) -> FileDataSourceRepository:
         key = "source_repository"
 
@@ -91,7 +155,6 @@ class DependencyContainer:
         return self._instances[key]
 
     # Private factory methods for lower-level components
-
     def _create_raw_reader(self) -> CsvDataReader:
         return CsvDataReader(base_path=settings.RAW_DATA_DIR)
 
