@@ -1,6 +1,6 @@
 # ===================================================================
 # File: src/api/routes/dashboard.py
-# (Diperbarui untuk menggunakan Dependency Injection)
+# (Final version - uses Dependency Injection)
 # ===================================================================
 
 import logging

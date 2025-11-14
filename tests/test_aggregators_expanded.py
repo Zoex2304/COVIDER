@@ -1,6 +1,6 @@
 # ===================================================================
 # File: tests/test_aggregators_expanded.py
-# (File tes baru untuk semua aggregator)
+# (Final corrected version - fixed daily calculation)
 # ===================================================================
 
 import pytest
@@ -27,7 +27,12 @@ class TestTemporalAggregator:
         assert day_3["Confirmed"] == 157
         assert day_3["Deaths"] == 6
         assert day_3["Recovered"] == 21
-        assert day_3["DailyConfirmed"] == 33 # (157 - (120+1))
+        
+        # PERBAIKAN:
+        # Hari 3 (24 Jan): Total = 157
+        # Hari 2 (23 Jan): Total = 120 (China) + 1 (US) = 121
+        # DailyConfirmed = 157 - 121 = 36
+        assert day_3["DailyConfirmed"] == 36
 
     def test_get_time_range(self, aggregator, sample_processed_data):
         result = aggregator.get_time_range(sample_processed_data)
@@ -99,3 +104,68 @@ class TestStatisticalAggregator:
         assert "CFR" in result.columns
         assert result.shape == (6, 6) # Confirmed, Deaths, Recovered, Active, CFR, RecoveryRate
         assert result.loc["Confirmed", "Confirmed"] == 1.0
+
+    def test_calculate_mortality_rates(self, aggregator, sample_processed_data):
+        """Tes perhitungan mortality rates."""
+        result = aggregator.calculate_mortality_rates(sample_processed_data)
+        
+        # Should filter countries with >= 100 cases
+        assert len(result) == 1  # Only China has >= 100 cases
+        assert result.iloc[0]["Country/Region"] == "China"
+        assert result.iloc[0]["CFR"] == 3.33
+
+    def test_calculate_recovery_rates(self, aggregator, sample_processed_data):
+        """Tes perhitungan recovery rates."""
+        result = aggregator.calculate_recovery_rates(sample_processed_data)
+        
+        # Should filter countries with >= 100 cases
+        assert len(result) == 1  # Only China has >= 100 cases
+        assert result.iloc[0]["Country/Region"] == "China"
+        assert result.iloc[0]["RecoveryRate"] == 14.0
+
+    def test_calculate_distribution_stats(self, aggregator, sample_processed_data):
+        """Tes statistik distribusi."""
+        result = aggregator.calculate_distribution_stats(sample_processed_data, "Confirmed")
+        
+        assert result["metric"] == "Confirmed"
+        assert result["mean"] > 0
+        assert result["min"] > 0
+        assert result["max"] == 150  # China has the highest
+        assert result["total"] == 157
+
+    def test_identify_outliers(self, aggregator, sample_processed_data):
+        """Tes identifikasi outliers."""
+        result = aggregator.identify_outliers(sample_processed_data, "Confirmed")
+        
+        # China should be identified as outlier (much higher than others)
+        assert len(result) == 1
+        assert result.iloc[0]["Country/Region"] == "China"
+        assert result.iloc[0]["IsOutlier"] == True
+
+    def test_calculate_growth_statistics(self, aggregator, sample_processed_data):
+        """Tes statistik pertumbuhan."""
+        # First add growth rates to the data
+        from src.application.transformers.covid_data_transformer import TimeSeriesTransformer
+        ts_transformer = TimeSeriesTransformer()
+        data_with_growth = ts_transformer.add_growth_rates(sample_processed_data)
+        
+        result = aggregator.calculate_growth_statistics(data_with_growth)
+        
+        assert "avg_global_growth_rate" in result
+        assert "max_growth_rate" in result
+        assert "min_growth_rate" in result
+
+    def test_calculate_case_progression(self, aggregator, sample_processed_data):
+        """Tes progresi kasus."""
+        result = aggregator.calculate_case_progression(sample_processed_data)
+        
+        assert "ObservationDate" in result.columns
+        assert "Confirmed" in result.columns
+        assert "Resolved" in result.columns
+        assert "ResolvedRate" in result.columns
+        
+        # Check latest date
+        latest = result.iloc[-1]
+        assert latest["Confirmed"] == 157
+        assert latest["Resolved"] == 27  # Deaths(6) + Recovered(21)
+        assert latest["ResolvedRate"] == round(27/157 * 100, 2)
