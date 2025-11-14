@@ -9,7 +9,9 @@ uvicorn[standard]
 
 pandas
 matplotlib
-
+scipy 
+seaborn
+numpy
 # --- Data Acquisition ---
 
 kaggle
