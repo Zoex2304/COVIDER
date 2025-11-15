@@ -42,47 +42,85 @@ class AdvancedVisualizationGenerator:
         """
         self._logger.info("Generating anomaly detection plot")
         
+        # Reset index to ensure clean row iteration
+        anomaly_data = anomaly_data.reset_index(drop=True)
+        
         fig, ax = plt.subplots(figsize=(14, 8))
         
         # Separate normal and anomalous points
         normal = anomaly_data[~anomaly_data["IsAnomaly"]]
         anomalies = anomaly_data[anomaly_data["IsAnomaly"]]
         
-        # Plot normal points
-        ax.scatter(
-            normal[metric],
-            normal["Deaths"],
-            c=normal["AnomalyScore"],
-            cmap="Blues",
-            s=100,
-            alpha=0.6,
-            label="Normal"
-        )
+        # Plot normal points - FIX: Avoid RGBA interpretation when array length is 3 or 4
+        if len(normal) > 0:
+            anomaly_scores = np.asarray(normal["AnomalyScore"], dtype=float)
+            
+            # When there are exactly 3 or 4 points, matplotlib interprets the array as RGB/RGBA
+            # To avoid this, we use a single color instead of colormap for these edge cases
+            if len(anomaly_scores) in [3, 4]:
+                # Use single color for edge cases
+                scatter_normal = ax.scatter(
+                    normal[metric],
+                    normal["Deaths"],
+                    color="steelblue",  # Single color instead of colormap
+                    s=100,
+                    alpha=0.6,
+                    label="Normal",
+                    edgecolors='black',
+                    linewidths=0.5
+                )
+            else:
+                # Use colormap for other cases
+                from matplotlib.colors import Normalize
+                norm = Normalize(
+                    vmin=anomaly_data["AnomalyScore"].min(),
+                    vmax=anomaly_data["AnomalyScore"].max()
+                )
+                
+                scatter_normal = ax.scatter(
+                    normal[metric],
+                    normal["Deaths"],
+                    c=anomaly_scores,
+                    cmap="Blues",
+                    norm=norm,
+                    s=100,
+                    alpha=0.6,
+                    label="Normal",
+                    edgecolors='black',
+                    linewidths=0.5
+                )
+                # Add colorbar only when using colormap
+                plt.colorbar(scatter_normal, ax=ax, label="Anomaly Score")
         
         # Plot anomalies
-        ax.scatter(
-            anomalies[metric],
-            anomalies["Deaths"],
-            c="red",
-            s=200,
-            marker="X",
-            edgecolors="black",
-            linewidths=2,
-            label="Anomaly",
-            alpha=0.8
-        )
-        
-        # Annotate anomalies
-        for _, row in anomalies.iterrows():
-            ax.annotate(
-                row["Country/Region"],
-                xy=(row[metric], row["Deaths"]),
-                xytext=(10, 10),
-                textcoords="offset points",
-                fontsize=9,
-                bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.7),
-                arrowprops=dict(arrowstyle="->", connectionstyle="arc3,rad=0")
+        if len(anomalies) > 0:
+            ax.scatter(
+                anomalies[metric],
+                anomalies["Deaths"],
+                color="red",  # Use 'color' instead of 'c' for single color
+                s=200,
+                marker="X",
+                edgecolors="black",
+                linewidths=2,
+                label="Anomaly",
+                alpha=0.8
             )
+            
+            # Annotate anomalies - FIX: Extract scalar values explicitly
+            for idx in anomalies.index:
+                country = anomalies.loc[idx, "Country/Region"]
+                x_val = float(anomalies.loc[idx, metric])
+                y_val = float(anomalies.loc[idx, "Deaths"])
+                
+                ax.annotate(
+                    country,
+                    xy=(x_val, y_val),
+                    xytext=(10, 10),
+                    textcoords="offset points",
+                    fontsize=9,
+                    bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.7),
+                    arrowprops=dict(arrowstyle="->", connectionstyle="arc3,rad=0")
+                )
         
         ax.set_xlabel(f"{metric} Cases", fontsize=12, fontweight="bold")
         ax.set_ylabel("Deaths", fontsize=12, fontweight="bold")
@@ -304,7 +342,7 @@ class AdvancedVisualizationGenerator:
         scatter = ax1.scatter(
             df["Confirmed"],
             df["CFR"],
-            c=df["Cluster"],
+            c=df["Cluster"].values,
             cmap="tab10",
             s=200,
             alpha=0.6,
@@ -335,7 +373,7 @@ class AdvancedVisualizationGenerator:
         scatter2 = ax2.scatter(
             df["Deaths"],
             df["RecoveryRate"],
-            c=df["Cluster"],
+            c=df["Cluster"].values,
             cmap="tab10",
             s=200,
             alpha=0.6,
@@ -381,10 +419,8 @@ class AdvancedVisualizationGenerator:
         # Calculate correlation
         corr = pivot.corr()
         
-        # Create clustered heatmap
-        fig = plt.figure(figsize=(14, 12))
-        
         # Use seaborn's clustermap for hierarchical clustering
+        # Note: clustermap creates its own figure, so we don't create one beforehand
         g = sns.clustermap(
             corr,
             cmap="RdYlBu_r",

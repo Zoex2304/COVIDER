@@ -5,15 +5,16 @@
 import pytest
 import pandas as pd
 import numpy as np
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, patch, Mock
 from fastapi.testclient import TestClient
+from io import BytesIO
+from pathlib import Path
 
 
 class TestAdvancedAnalyticsAPI:
 
     def test_get_anomalies_json(self, client, test_app):
         """Test API endpoint untuk anomalies (JSON format)"""
-        # PERBAIKAN: Import yang benar untuk dependency injection
         from src.infrastructure.di.container import DependencyContainer
         
         mock_service = MagicMock()
@@ -24,7 +25,6 @@ class TestAdvancedAnalyticsAPI:
         })
         mock_service.detect_anomalies.return_value = mock_anomaly_data
         
-        # PERBAIKAN: Mock container langsung
         with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
             mock_get_service.return_value = mock_service
             
@@ -58,7 +58,7 @@ class TestAdvancedAnalyticsAPI:
                 json_data = response.json()
                 assert json_data["metric"] == metric
 
-    def test_get_anomalies_chart(self, client, test_app, mocker):
+    def test_get_anomalies_chart(self, client, test_app):
         """Test API endpoint untuk anomalies (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -66,24 +66,30 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_anomaly_plot.return_value = mock_figure
         
-        # Mock persistence repository
-        mock_container = MagicMock()
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/anomalies_Confirmed.png"
+        # Create a temporary file to mock
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                # Mock file response
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/anomalies?metric=Confirmed&format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_anomaly_plot.assert_called_once_with("covid_19_processed.csv", "Confirmed")
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/anomalies?metric=Confirmed&format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_anomaly_plot.assert_called_once_with("covid_19_processed.csv", "Confirmed")
+        finally:
+            # Clean up temp file
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_get_epidemic_waves_json(self, client, test_app):
         """Test API endpoint untuk epidemic waves (JSON format)"""
@@ -110,7 +116,7 @@ class TestAdvancedAnalyticsAPI:
             assert "peaks" in json_data
             assert "troughs" in json_data
 
-    def test_get_epidemic_waves_chart(self, client, test_app, mocker):
+    def test_get_epidemic_waves_chart(self, client, test_app):
         """Test API endpoint untuk epidemic waves (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -118,21 +124,28 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_waves_plot.return_value = mock_figure
         
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/waves_US.png"
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/epidemic-waves/US?format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_waves_plot.assert_called_once_with("covid_19_processed.csv", "US")
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/epidemic-waves/US?format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_waves_plot.assert_called_once_with("covid_19_processed.csv", "US")
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_get_reproduction_number_json(self, client, test_app):
         """Test API endpoint untuk reproduction number (JSON format)"""
@@ -158,7 +171,7 @@ class TestAdvancedAnalyticsAPI:
             assert "status_text" in json_data
             assert "timeline" in json_data
 
-    def test_get_reproduction_number_chart(self, client, test_app, mocker):
+    def test_get_reproduction_number_chart(self, client, test_app):
         """Test API endpoint untuk reproduction number (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -166,21 +179,28 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_rt_plot.return_value = mock_figure
         
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/rt_US.png"
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/reproduction-number/US?format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_rt_plot.assert_called_once_with("covid_19_processed.csv", "US")
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/reproduction-number/US?format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_rt_plot.assert_called_once_with("covid_19_processed.csv", "US")
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_get_clustering_json(self, client, test_app):
         """Test API endpoint untuk clustering (JSON format)"""
@@ -208,7 +228,7 @@ class TestAdvancedAnalyticsAPI:
             assert "clusters" in json_data
             assert "inertia" in json_data
 
-    def test_get_clustering_chart(self, client, test_app, mocker):
+    def test_get_clustering_chart(self, client, test_app):
         """Test API endpoint untuk clustering (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -216,21 +236,28 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_cluster_plot.return_value = mock_figure
         
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/clusters_3.png"
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/clustering?n_clusters=3&format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_cluster_plot.assert_called_once_with("covid_19_processed.csv", 3)
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/clustering?n_clusters=3&format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_cluster_plot.assert_called_once_with("covid_19_processed.csv", 3)
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_get_correlation_network(self, client, test_app):
         """Test API endpoint untuk correlation network"""
@@ -282,7 +309,7 @@ class TestAdvancedAnalyticsAPI:
             assert "optimal_lag_days" in json_data
             assert "lag_data" in json_data
 
-    def test_get_lag_correlation_chart(self, client, test_app, mocker):
+    def test_get_lag_correlation_chart(self, client, test_app):
         """Test API endpoint untuk lag correlation (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -290,23 +317,30 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_lag_correlation_plot.return_value = mock_figure
         
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/lag_US_China.png"
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/lag-correlation?country1=US&country2=China&format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_lag_correlation_plot.assert_called_once_with(
-                    "covid_19_processed.csv", "US", "China"
-                )
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/lag-correlation?country1=US&country2=China&format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_lag_correlation_plot.assert_called_once_with(
+                        "covid_19_processed.csv", "US", "China"
+                    )
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_get_resilience_json(self, client, test_app):
         """Test API endpoint untuk resilience (JSON format)"""
@@ -314,15 +348,15 @@ class TestAdvancedAnalyticsAPI:
         
         mock_service = MagicMock()
         mock_resilience_data = pd.DataFrame({
-            'Country/Region': ['NZ', 'AU', 'TW'],
-            'ResilienceIndex': [95.0, 92.5, 90.0]
+            'Country/Region': ['NZ', 'AU', 'TW', 'SG', 'KR'],
+            'ResilienceIndex': [95.0, 92.5, 90.0, 88.0, 85.0]
         })
         mock_service.calculate_resilience.return_value = mock_resilience_data
         
         with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
             mock_get_service.return_value = mock_service
             
-            response = client.get("/api/v1/advanced-analytics/resilience?top_n=3&format=json")
+            response = client.get("/api/v1/advanced-analytics/resilience?top_n=5&format=json")
             
             assert response.status_code == 200
             json_data = response.json()
@@ -330,7 +364,7 @@ class TestAdvancedAnalyticsAPI:
             assert "top_countries" in json_data
             assert "bottom_countries" in json_data
 
-    def test_get_resilience_chart(self, client, test_app, mocker):
+    def test_get_resilience_chart(self, client, test_app):
         """Test API endpoint untuk resilience (chart format)"""
         from src.infrastructure.di.container import DependencyContainer
         
@@ -338,21 +372,28 @@ class TestAdvancedAnalyticsAPI:
         mock_figure = MagicMock()
         mock_service.generate_resilience_plot.return_value = mock_figure
         
-        mock_persistence_repo = MagicMock()
-        mock_persistence_repo.save_report_image.return_value = "/fake/path/resilience_top10.png"
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.png', delete=False) as tmp_file:
+            tmp_file.write(b'fake image data')
+            tmp_path = tmp_file.name
         
-        with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
-            mock_get_service.return_value = mock_service
+        try:
+            mock_persistence_repo = MagicMock()
+            mock_persistence_repo.save_report_image.return_value = tmp_path
             
-            with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
-                mock_get_repo.return_value = mock_persistence_repo
+            with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
+                mock_get_service.return_value = mock_service
                 
-                mocker.patch('fastapi.responses.FileResponse')
-                
-                response = client.get("/api/v1/advanced-analytics/resilience?top_n=10&format=chart")
-                
-                assert response.status_code == 200
-                mock_service.generate_resilience_plot.assert_called_once_with("covid_19_processed.csv", 10)
+                with patch.object(DependencyContainer, 'get_persistence_repository') as mock_get_repo:
+                    mock_get_repo.return_value = mock_persistence_repo
+                    
+                    response = client.get("/api/v1/advanced-analytics/resilience?top_n=10&format=chart")
+                    
+                    assert response.status_code == 200
+                    assert response.headers['content-type'] == 'image/png'
+                    mock_service.generate_resilience_plot.assert_called_once_with("covid_19_processed.csv", 10)
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
 
     def test_api_error_handling(self, client, test_app):
         """Test error handling di API endpoints"""
@@ -389,7 +430,13 @@ class TestAdvancedAnalyticsAPI:
         from src.infrastructure.di.container import DependencyContainer
         
         mock_service = MagicMock()
-        mock_service.detect_anomalies.return_value = pd.DataFrame()
+        # FIX: Return DataFrame with IsAnomaly column instead of empty DataFrame
+        mock_anomaly_data = pd.DataFrame({
+            'Country/Region': ['Country1', 'Country2'],
+            'Confirmed': [1000, 2000],
+            'IsAnomaly': [False, False]
+        })
+        mock_service.detect_anomalies.return_value = mock_anomaly_data
         
         with patch.object(DependencyContainer, 'get_advanced_analytics_service') as mock_get_service:
             mock_get_service.return_value = mock_service

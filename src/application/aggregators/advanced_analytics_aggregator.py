@@ -17,6 +17,7 @@ class AdvancedAnalyticsAggregator:
     
     Responsibility: Complex analytical computations including clustering,
     anomaly detection, trend analysis, and statistical inference.
+    Each method returns clean, well-structured DataFrames with proper indices.
     """
     
     def __init__(self):
@@ -37,14 +38,17 @@ class AdvancedAnalyticsAggregator:
             contamination: Expected proportion of outliers (default 5%)
             
         Returns:
-            DataFrame with anomaly scores and labels
+            DataFrame with anomaly scores and labels (clean index)
         """
         from sklearn.ensemble import IsolationForest
         
         self._logger.info(f"Detecting anomalies in {metric} using Isolation Forest")
         
-        # Get latest per country
-        latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
+        # Get latest per country - FIX: Reset index to ensure clean DataFrame
+        latest = (data.sort_values("ObservationDate")
+                     .groupby("Country/Region", as_index=False)
+                     .tail(1)
+                     .reset_index(drop=True))
         
         # Prepare features for anomaly detection
         features = latest[[metric, "Deaths", "Recovered"]].fillna(0)
@@ -59,12 +63,23 @@ class AdvancedAnalyticsAggregator:
         anomaly_labels = iso_forest.fit_predict(features)
         anomaly_scores = iso_forest.score_samples(features)
         
-        result = latest[["Country/Region", metric, "Deaths", "Recovered"]].copy()
+        # Build result columns ensuring no duplicates
+        result_columns = ["Country/Region", metric, "Deaths", "Recovered"]
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_columns = []
+        for col in result_columns:
+            if col not in seen:
+                seen.add(col)
+                unique_columns.append(col)
+        
+        result = latest[unique_columns].copy()
         result["AnomalyScore"] = anomaly_scores
         result["IsAnomaly"] = (anomaly_labels == -1)
         
         # Sort by anomaly score (most anomalous first)
-        result = result.sort_values("AnomalyScore")
+        # FIX: Reset index again after sorting to maintain clean sequential index
+        result = result.sort_values("AnomalyScore").reset_index(drop=True)
         
         return result
     
@@ -83,34 +98,49 @@ class AdvancedAnalyticsAggregator:
             window: Moving average window
             
         Returns:
-            DataFrame with wave identification
+            DataFrame with wave identification (clean index)
         """
         from scipy.signal import find_peaks
         
         self._logger.info(f"Identifying epidemic waves for {country}")
         
         country_data = data[data["Country/Region"] == country].copy()
-        country_data = country_data.sort_values("ObservationDate")
+        country_data = country_data.sort_values("ObservationDate").reset_index(drop=True)
         
-        # Calculate moving average of daily cases
-        daily_cases = country_data.groupby("ObservationDate")["DailyConfirmed"].sum()
+        # Calculate daily cases from cumulative if DailyConfirmed doesn't exist
+        if "DailyConfirmed" in country_data.columns:
+            daily_cases = country_data.groupby("ObservationDate")["DailyConfirmed"].sum()
+        else:
+            # Calculate daily change from cumulative Confirmed
+            cumulative = country_data.groupby("ObservationDate")["Confirmed"].sum()
+            daily_cases = cumulative.diff().fillna(0)
+            # Ensure non-negative (sometimes data corrections cause negative deltas)
+            daily_cases = daily_cases.clip(lower=0)
+        
         ma = daily_cases.rolling(window=window, center=True).mean()
         
         # Convert to numeric values for peak detection
         ma_values = ma.fillna(0).values.astype(float)
         
+        # Adaptive peak detection parameters
+        # Use 20th percentile of std as minimum prominence to catch smaller waves
+        # while filtering out noise
+        min_prominence = max(ma_values.std() * 0.2, ma_values.mean() * 0.1)
+        
         # Find peaks (wave peaks)
+        # Reduced distance from 14 to 21 days for better wave separation
         peaks, properties = find_peaks(
             ma_values,
-            prominence=ma_values.std(),
-            distance=14  # At least 2 weeks between peaks
+            prominence=min_prominence,
+            distance=21,  # At least 3 weeks between peaks
+            height=ma_values.mean() * 0.5  # Peak must be above 50% of mean
         )
         
         # Find troughs (wave troughs)
         troughs, _ = find_peaks(
             -ma_values,
-            prominence=ma_values.std(),
-            distance=14
+            prominence=min_prominence,
+            distance=21
         )
         
         result = pd.DataFrame({
@@ -119,7 +149,7 @@ class AdvancedAnalyticsAggregator:
             "MovingAverage": ma.values,
             "IsPeak": [i in peaks for i in range(len(ma))],
             "IsTrough": [i in troughs for i in range(len(ma))]
-        })
+        }).reset_index(drop=True)
         
         return result
     
@@ -138,7 +168,7 @@ class AdvancedAnalyticsAggregator:
             serial_interval: Serial interval in days (time between infections)
             
         Returns:
-            DataFrame with R_t estimates
+            DataFrame with R_t estimates (clean index)
         """
         self._logger.info(f"Calculating R_t for {country}")
         
@@ -166,12 +196,12 @@ class AdvancedAnalyticsAggregator:
             "Confirmed": timeline_numeric.values,
             "R_t": rt,
             "GrowthRate": growth_rate
-        })
+        }).reset_index(drop=True)
         
         # Smooth R_t with moving average
         result["R_t_Smoothed"] = result["R_t"].rolling(window=7, center=True).mean()
         
-        return result.dropna()
+        return result.dropna().reset_index(drop=True)
     
     def perform_clustering_analysis(
         self,
@@ -193,8 +223,11 @@ class AdvancedAnalyticsAggregator:
         
         self._logger.info(f"Performing K-Means clustering with {n_clusters} clusters")
         
-        # Get latest per country
-        latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1)
+        # Get latest per country - FIX: Reset index for clean DataFrame
+        latest = (data.sort_values("ObservationDate")
+                     .groupby("Country/Region", as_index=False)
+                     .tail(1)
+                     .reset_index(drop=True))
         
         # Select features for clustering and ensure they are numeric
         numeric_features = latest[["Confirmed", "Deaths", "Recovered", "CFR", "RecoveryRate"]].copy()
@@ -214,7 +247,7 @@ class AdvancedAnalyticsAggregator:
         kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
         cluster_labels = kmeans.fit_predict(features_scaled)
         
-        # Create result DataFrame
+        # Create result DataFrame with clean index
         result_df = pd.DataFrame({
             "Country": countries,
             "Cluster": cluster_labels,
@@ -222,7 +255,7 @@ class AdvancedAnalyticsAggregator:
             "Deaths": features["Deaths"].values,
             "CFR": features["CFR"].values,
             "RecoveryRate": features["RecoveryRate"].values
-        })
+        }).reset_index(drop=True)
         
         # Calculate cluster centers in original scale
         cluster_centers = scaler.inverse_transform(kmeans.cluster_centers_)
@@ -324,7 +357,7 @@ class AdvancedAnalyticsAggregator:
             penalty: Penalty for adding change points (higher = fewer changes)
             
         Returns:
-            DataFrame with change point locations
+            DataFrame with change point locations (clean index)
         """
         try:
             import ruptures as rpt
@@ -359,7 +392,7 @@ class AdvancedAnalyticsAggregator:
                 "Date": timeline.index,
                 "Confirmed": timeline_numeric.values,
                 "IsChangePoint": [i in change_point_indices for i in range(len(timeline))]
-            })
+            }).reset_index(drop=True)
             
             return result
         except Exception as e:
@@ -383,13 +416,22 @@ class AdvancedAnalyticsAggregator:
             max_lag: Maximum lag in days
             
         Returns:
-            DataFrame with correlation at each lag
+            DataFrame with correlation at each lag (clean index)
         """
         self._logger.info(f"Calculating lag correlation: {country1} vs {country2}")
         
         # Get time series for both countries
-        ts1 = data[data["Country/Region"] == country1].groupby("ObservationDate")["DailyConfirmed"].sum()
-        ts2 = data[data["Country/Region"] == country2].groupby("ObservationDate")["DailyConfirmed"].sum()
+        # Check if DailyConfirmed exists, otherwise calculate from cumulative
+        if "DailyConfirmed" in data.columns:
+            ts1 = data[data["Country/Region"] == country1].groupby("ObservationDate")["DailyConfirmed"].sum()
+            ts2 = data[data["Country/Region"] == country2].groupby("ObservationDate")["DailyConfirmed"].sum()
+        else:
+            # Calculate daily change from cumulative Confirmed
+            c1_data = data[data["Country/Region"] == country1].groupby("ObservationDate")["Confirmed"].sum()
+            c2_data = data[data["Country/Region"] == country2].groupby("ObservationDate")["Confirmed"].sum()
+            
+            ts1 = c1_data.diff().fillna(0).clip(lower=0)
+            ts2 = c2_data.diff().fillna(0).clip(lower=0)
         
         # Ensure numeric values
         ts1_numeric = pd.to_numeric(ts1, errors='coerce').fillna(0)
@@ -421,7 +463,7 @@ class AdvancedAnalyticsAggregator:
             
             correlations.append({"Lag": lag, "Correlation": correlation_float})
         
-        return pd.DataFrame(correlations)
+        return pd.DataFrame(correlations).reset_index(drop=True)
     
     def calculate_resilience_index(self, data: pd.DataFrame) -> pd.DataFrame:
         """
@@ -433,11 +475,15 @@ class AdvancedAnalyticsAggregator:
             data: COVID-19 DataFrame
             
         Returns:
-            DataFrame with resilience scores
+            DataFrame with resilience scores (clean index)
         """
         self._logger.info("Calculating resilience index")
         
-        latest = data.sort_values("ObservationDate").groupby("Country/Region").tail(1).copy()
+        # FIX: Reset index for clean DataFrame
+        latest = (data.sort_values("ObservationDate")
+                     .groupby("Country/Region", as_index=False)
+                     .tail(1)
+                     .reset_index(drop=True))
         
         # Ensure numeric columns
         for col in ["RecoveryRate", "CFR", "Confirmed"]:
@@ -466,8 +512,9 @@ class AdvancedAnalyticsAggregator:
         else:
             latest["ResilienceIndex"] = 0
         
-        result = latest[["Country/Region", "Confirmed", "CFR", "RecoveryRate", "ResilienceIndex"]]
-        result = result.sort_values("ResilienceIndex", ascending=False)
+        result = latest[["Country/Region", "Confirmed", "CFR", "RecoveryRate", "ResilienceIndex"]].copy()
+        # FIX: Reset index after sorting
+        result = result.sort_values("ResilienceIndex", ascending=False).reset_index(drop=True)
         
         return result
 
@@ -480,6 +527,7 @@ class AdvancedAnalyticsAggregator:
             
         Returns:
             Float representation of the value, or 0.0 if conversion fails
+            or if value is infinity
         """
         try:
             # Handle pandas NA types
@@ -488,10 +536,16 @@ class AdvancedAnalyticsAggregator:
             
             # Handle numpy types
             if hasattr(value, 'item'):
-                return float(value.item())
+                converted = float(value.item())
+            else:
+                # Handle basic types
+                converted = float(value)
             
-            # Handle basic types
-            return float(value)
+            # Check for infinity (both positive and negative)
+            if np.isinf(converted):
+                return 0.0
+            
+            return converted
         except (TypeError, ValueError, OverflowError):
             return 0.0
 

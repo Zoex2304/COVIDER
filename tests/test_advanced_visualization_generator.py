@@ -8,6 +8,7 @@ import numpy as np
 from datetime import datetime
 import matplotlib
 matplotlib.use('Agg')  # NON-INTERACTIVE BACKEND
+import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from src.application.reports.advanced_visualization_generator import AdvancedVisualizationGenerator
 
@@ -108,6 +109,18 @@ def generator():
     return AdvancedVisualizationGenerator()
 
 
+@pytest.fixture(autouse=True)
+def cleanup_matplotlib_figures():
+    """
+    Automatically close all matplotlib figures after each test.
+    
+    This fixture uses autouse=True to run for every test automatically,
+    ensuring proper resource cleanup and preventing memory leaks.
+    """
+    yield  # Test runs here
+    plt.close('all')  # Clean up after test
+
+
 class TestAdvancedVisualizationGenerator:
 
     def test_generate_anomaly_detection_plot(self, generator, anomaly_data):
@@ -123,6 +136,7 @@ class TestAdvancedVisualizationGenerator:
         for metric in ["Confirmed", "Deaths", "Recovered"]:
             fig = generator.generate_anomaly_detection_plot(anomaly_data, metric)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generate_epidemic_waves_plot(self, generator, wave_data):
         """Test pembuatan plot epidemic waves"""
@@ -136,6 +150,7 @@ class TestAdvancedVisualizationGenerator:
         for country in ["US", "China", "Italy"]:
             fig = generator.generate_epidemic_waves_plot(wave_data, country)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generate_rt_plot(self, generator, rt_data):
         """Test pembuatan plot reproduction number"""
@@ -149,6 +164,7 @@ class TestAdvancedVisualizationGenerator:
         for country in ["US", "China", "Italy"]:
             fig = generator.generate_rt_plot(rt_data, country)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generate_cluster_plot(self, generator, cluster_data):
         """Test pembuatan plot clustering"""
@@ -176,6 +192,7 @@ class TestAdvancedVisualizationGenerator:
         for countries in country_lists:
             fig = generator.generate_correlation_heatmap_advanced(sample_processed_data, countries)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generate_lag_correlation_plot(self, generator, lag_data):
         """Test pembuatan plot lag correlation"""
@@ -190,6 +207,7 @@ class TestAdvancedVisualizationGenerator:
         for country1, country2 in country_pairs:
             fig = generator.generate_lag_correlation_plot(lag_data, country1, country2)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generate_resilience_ranking_plot(self, generator, resilience_data):
         """Test pembuatan plot resilience ranking"""
@@ -202,6 +220,7 @@ class TestAdvancedVisualizationGenerator:
         for top_n in [5, 10, 15]:
             fig = generator.generate_resilience_ranking_plot(resilience_data, top_n=top_n)
             assert isinstance(fig, Figure)
+            plt.close(fig)  # Close each figure in loop
 
     def test_generator_missing_columns(self, generator):
         """Test generator dengan data yang kolomnya tidak lengkap"""
@@ -242,8 +261,7 @@ class TestAdvancedVisualizationGenerator:
         assert isinstance(fig2, Figure)
         assert isinstance(fig3, Figure)
         
-        # Clean up figures to avoid memory issues
-        import matplotlib.pyplot as plt
+        # Explicitly close figures (autouse fixture will also clean up)
         plt.close(fig1)
         plt.close(fig2)
         plt.close(fig3)
