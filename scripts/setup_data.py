@@ -35,9 +35,10 @@ log = logging.getLogger(__name__)
 
 class DataAcquisitionService:
     
-    def __init__(self, dataset_id: str, file_name: str):
+    def __init__(self, dataset_id: str, file_name: str, output_name: str):
         self.dataset_id = dataset_id
         self.file_name = file_name
+        self.output_name = output_name
         self.sample_display = DataSampleDisplay()
     
     def execute(self):
@@ -85,6 +86,7 @@ class DataAcquisitionService:
         return DownloadOrchestrator(
             dataset_id=self.dataset_id,
             file_name=self.file_name,
+            output_name=self.output_name,
             raw_data_dir=settings.RAW_DATA_DIR,
             kaggle_config_file=settings.KAGGLE_CONFIG_FILE,
             project_root=settings.PROJECT_ROOT
@@ -106,10 +108,16 @@ def main():
         required=True,
         help="File to download from the dataset (e.g., 'covid_19_data.csv')"
     )
+    parser.add_argument(
+        "--output",
+        required=False,
+        default=None,
+        help="Custom name for output file (without extension)."
+    )
     
     args = parser.parse_args()
     
-    service = DataAcquisitionService(args.dataset, args.filename)
+    service = DataAcquisitionService(args.dataset, args.filename, args.output)
     service.execute()
 
 

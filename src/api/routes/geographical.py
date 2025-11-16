@@ -1,5 +1,5 @@
 # File: src/api/routes/geographical.py
-# (Refactored for proper dependency injection testability)
+# (Enhanced with summary statistics)
 
 import logging
 import pandas as pd
@@ -33,6 +33,62 @@ def get_service() -> GeographicalService:
     return _service_dependency()
 
 
+@router.get("/top-countries")
+async def get_top_countries(
+    metric: str = Query("Confirmed", description="Metric to sort by"),
+    limit: int = Query(20, ge=1, le=100, description="Number of countries"),
+    service: GeographicalService = Depends(get_service)
+):
+    """Get top N countries by specified metric with summary statistics"""
+    log.info(f"GET /geographical/top-countries?metric={metric}&limit={limit}")
+    
+    try:
+        top_countries = service.get_top_countries(
+            "covid_19_processed.csv", 
+            metric=metric, 
+            n=limit
+        )
+        
+        result = top_countries.to_dict(orient="records")
+        
+        # FIX: Handle both datetime objects and strings
+        for record in result:
+            if "ObservationDate" in record:
+                date_value = record["ObservationDate"]
+                if isinstance(date_value, str):
+                    record["ObservationDate"] = date_value
+                elif hasattr(date_value, 'strftime'):
+                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
+                elif isinstance(date_value, (int, float)):
+                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
+        
+        # ✅ ADDED: Calculate summary statistics
+        summary_stats = {
+            "total_countries": len(result),
+            "total_metric_value": int(top_countries[metric].sum()),
+            "average_metric_value": int(top_countries[metric].mean()),
+            "max_metric_value": int(top_countries[metric].max()),
+            "min_metric_value": int(top_countries[metric].min()),
+            "top_country": {
+                "name": top_countries.iloc[0]["Country/Region"],
+                "value": int(top_countries.iloc[0][metric])
+            } if len(result) > 0 else None
+        }
+        
+        return {
+            "status": "success",
+            "metric": metric,
+            "data": result,
+            "total_records": len(result),
+            "summary": summary_stats  # ✅ NEW: Summary statistics from backend
+        }
+    
+    except Exception as e:
+        log.error(f"Error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+# Existing endpoints remain the same...
 @router.get("/countries-summary")
 async def get_countries_summary(
     service: GeographicalService = Depends(get_service)
@@ -60,47 +116,6 @@ async def get_countries_summary(
             "status": "success",
             "data": result,
             "total_countries": len(result)
-        }
-    
-    except Exception as e:
-        log.error(f"Error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
-
-
-@router.get("/top-countries")
-async def get_top_countries(
-    metric: str = Query("Confirmed", description="Metric to sort by"),
-    limit: int = Query(20, ge=1, le=100, description="Number of countries"),
-    service: GeographicalService = Depends(get_service)
-):
-    """Get top N countries by specified metric"""
-    log.info(f"GET /geographical/top-countries?metric={metric}&limit={limit}")
-    
-    try:
-        top_countries = service.get_top_countries(
-            "covid_19_processed.csv", 
-            metric=metric, 
-            n=limit
-        )
-        
-        result = top_countries.to_dict(orient="records")
-        
-        # FIX: Handle both datetime objects and strings
-        for record in result:
-            if "ObservationDate" in record:
-                date_value = record["ObservationDate"]
-                if isinstance(date_value, str):
-                    record["ObservationDate"] = date_value
-                elif hasattr(date_value, 'strftime'):
-                    record["ObservationDate"] = date_value.strftime("%Y-%m-%d")
-                elif isinstance(date_value, (int, float)):
-                    record["ObservationDate"] = pd.Timestamp(date_value).strftime("%Y-%m-%d")
-        
-        return {
-            "status": "success",
-            "metric": metric,
-            "data": result,
-            "total_records": len(result)
         }
     
     except Exception as e:

@@ -101,10 +101,20 @@ async def get_country_prediction(
             # Fallback: convert to pandas Timestamp first
             last_date_str = pd.Timestamp(last_date).strftime("%Y-%m-%d")
         
+        # ✅ NEW: Convert historical data to dict with proper date formatting
+        historical_dict = {}
+        for date, value in prediction_result.historical_data.items():
+            if isinstance(date, pd.Timestamp):
+                date_str = date.strftime("%Y-%m-%d")
+            else:
+                date_str = str(date)
+            historical_dict[date_str] = int(value)
+        
         return {
             "status": "success",
             "country": country_name,
             "days_predicted": days,
+            "historical_data": historical_dict,  # ✅ ADD THIS
             "predictions": prediction_result.predicted_data.to_dict(),
             "last_actual_date": last_date_str,
             "last_actual_value": int(prediction_result.historical_data.iloc[-1])

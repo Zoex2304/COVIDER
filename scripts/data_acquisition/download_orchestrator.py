@@ -16,11 +16,13 @@ class DownloadOrchestrator:
         file_name: str,
         raw_data_dir: Path,
         kaggle_config_file: Path,
-        project_root: Path
+        project_root: Path,
+        output_name: str = None
     ):
         self.dataset_id = dataset_id
         self.file_name = file_name
         self.raw_data_dir = raw_data_dir
+        self.output_name = output_name
         
         # Initialize components
         self.credential_validator = KaggleCredentialValidator(kaggle_config_file)
@@ -42,8 +44,11 @@ class DownloadOrchestrator:
         # Step 3: Download from Kaggle
         self._download_data()
         
-        # Step 4: Process the downloaded file
+        # Step 4: Process file
         final_file = self._process_downloaded_file()
+
+        # Step 5: Rename output if requested
+        final_file = self._apply_output_name(final_file)
         
         log.info(f"Data download orchestration complete: {final_file}")
         return final_file
@@ -77,13 +82,25 @@ class DownloadOrchestrator:
             print(f"Found ZIP archive: {zip_file_path.name}")
             return self._extract_proper_zip(zip_file_path)
         
-        # Check for direct file (could be CSV or misnamed ZIP)
+        # Check for direct file (CSV or misnamed ZIP)
         direct_file_path = self.raw_data_dir / self.file_name
         if not direct_file_path.exists():
-            log.error(f"No downloaded file found at {direct_file_path}")
-            raise FileNotFoundError(f"Downloaded file not found: {direct_file_path}")
+            # FIX: Check for URL-encoded filename (spaces become %20)
+            encoded_name = self.file_name.replace(" ", "%20")
+            encoded_file_path = self.raw_data_dir / encoded_name
+            
+            if encoded_file_path.exists():
+                print(f"Found URL-encoded file: {encoded_file_path.name}")
+                # Rename to original filename
+                encoded_file_path.rename(direct_file_path)
+                return self._verify_csv_file(direct_file_path)
+            else:
+                # FIX: List all files in directory for debugging
+                available_files = list(self.raw_data_dir.glob("*"))
+                log.error(f"No downloaded file found. Available files: {[f.name for f in available_files]}")
+                raise FileNotFoundError(f"Downloaded file not found: {self.file_name}. Available: {[f.name for f in available_files]}")
         
-        # Determine if it's a misnamed ZIP or actual CSV
+        # Determine file type
         if self.file_verifier.is_zip_file(direct_file_path):
             print(f"Detected misnamed ZIP file: {self.file_name}")
             return self._extract_misnamed_zip(direct_file_path)
@@ -114,3 +131,16 @@ class DownloadOrchestrator:
         
         print(f"File verified: {description}")
         return csv_path
+
+    def _apply_output_name(self, final_file: Path) -> Path:
+        """
+        Rename the final file if --output was provided.
+        """
+        if not self.output_name:
+            return final_file
+        
+        new_path = final_file.with_name(f"{self.output_name}{final_file.suffix}")
+        final_file.rename(new_path)
+
+        print(f"Output renamed to: {new_path.name}")
+        return new_path
