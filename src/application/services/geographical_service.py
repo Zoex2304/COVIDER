@@ -39,6 +39,19 @@ class GeographicalService:
                     self._population_data = pd.DataFrame()
                 else:
                     self._population_data = self._population_aggregator.aggregate_population_data(pop_raw_data)
+
+                    # ==================================================
+                    # PERBAIKAN: Menyamakan nama negara
+                    # ==================================================
+                    self._logger.info("Applying country name patches for merge consistency...")
+                    country_name_map = {
+                        "United States": "US"
+                        # "Nama di CSV Populasi": "Nama di CSV COVID"
+                    }
+                    # Ganti nama di kolom 'country'
+                    self._population_data['country'] = self._population_data['country'].replace(country_name_map)
+                    self._logger.info("Country name patching complete.")
+                    # ==================================================
             except FileNotFoundError:
                 self._logger.error("world_population_merged.csv not found. Population data will be missing.")
                 self._population_data = pd.DataFrame()

@@ -1,6 +1,6 @@
 # ===================================================================
 # File: src/infrastructure/di/container.py
-# (File dimodifikasi untuk mendaftarkan PopulationService)
+# (File dimodifikasi untuk mendaftarkan PopulationService dan TableService)
 # ===================================================================
 
 from pathlib import Path
@@ -24,6 +24,7 @@ from src.application.services.statistics_service import StatisticsService
 from src.application.services.visualization_service import VisualizationService
 # Impor service baru
 from src.application.services.population_service import PopulationService
+from src.application.services.table_service import TableService
 
 
 class DependencyContainer:
@@ -120,6 +121,15 @@ class DependencyContainer:
         
         if key not in self._instances:
             self._instances[key] = PopulationService(
+                source_repository=self.get_source_repository()
+            )
+        return self._instances[key]
+
+    def get_table_service(self) -> TableService:
+        key = "table_service"
+        
+        if key not in self._instances:
+            self._instances[key] = TableService(
                 source_repository=self.get_source_repository()
             )
         return self._instances[key]
