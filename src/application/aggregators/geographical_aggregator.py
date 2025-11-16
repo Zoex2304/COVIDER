@@ -1,8 +1,10 @@
 # File: src/application/aggregators/geographical_aggregator.py
+# (File dimodifikasi untuk integrasi data populasi)
 
 import logging
 import pandas as pd
-from typing import List, Dict
+import numpy as np
+from typing import List, Dict, Optional
 from src.application.aggregators.data_validator import DataColumnValidator
 
 
@@ -19,7 +21,11 @@ class GeographicalAggregator:
         self._logger = logging.getLogger(self.__class__.__name__)
         self._validator = DataColumnValidator()
     
-    def aggregate_by_country(self, data: pd.DataFrame) -> pd.DataFrame:
+    def aggregate_by_country(
+        self, 
+        data: pd.DataFrame, 
+        population_data: Optional[pd.DataFrame] = None
+    ) -> pd.DataFrame:
         """Get latest statistics by country"""
         self._logger.info("Aggregating by country")
         
@@ -39,6 +45,21 @@ class GeographicalAggregator:
             "ObservationDate": "max"
         }).reset_index()
         
+        # Gabungkan dengan data populasi jika tersedia
+        if population_data is not None and not population_data.empty:
+            country_stats = pd.merge(
+                country_stats, 
+                population_data, 
+                left_on="Country/Region", 
+                right_on="country", 
+                how="left"
+            )
+            # Hapus kolom 'country' yang duplikat setelah merge
+            country_stats = country_stats.drop(columns=['country'], errors='ignore')
+            
+            # Ganti NaN/NaT (dari left merge) dengan None agar aman untuk JSON
+            country_stats = country_stats.replace({np.nan: None, pd.NaT: None})
+
         # Sort by confirmed cases
         country_stats = country_stats.sort_values("Confirmed", ascending=False)
         
@@ -47,13 +68,15 @@ class GeographicalAggregator:
     def get_top_countries(
         self, 
         data: pd.DataFrame, 
+        population_data: Optional[pd.DataFrame] = None,
         metric: str = "Confirmed", 
         n: int = 20
     ) -> pd.DataFrame:
         """Get top N countries by specified metric"""
         self._logger.info(f"Getting top {n} countries by {metric}")
         
-        country_stats = self.aggregate_by_country(data)
+        # Teruskan population_data ke aggregate_by_country
+        country_stats = self.aggregate_by_country(data, population_data)
         return country_stats.nlargest(n, metric)
     
     def aggregate_by_province(
@@ -116,7 +139,8 @@ class GeographicalAggregator:
     def compare_countries(
         self, 
         data: pd.DataFrame, 
-        countries: List[str]
+        countries: List[str],
+        population_data: Optional[pd.DataFrame] = None
     ) -> pd.DataFrame:
         """Compare statistics across multiple countries"""
         self._logger.info(f"Comparing countries: {countries}")
@@ -146,9 +170,27 @@ class GeographicalAggregator:
                 "Date": latest["ObservationDate"].max()
             }
             
+            # Tambahkan data populasi ke dict stats
+            if population_data is not None and not population_data.empty:
+                pop_row = population_data[population_data['country'] == country]
+                if not pop_row.empty:
+                    stats["population_2024"] = int(pop_row["population_2024"].iloc[0]) if pop_row["population_2024"].iloc[0] is not None else None
+                    stats["image_url"] = pop_row["image_url"].iloc[0]
+                    stats["alpha2"] = pop_row["alpha2"].iloc[0]
+                    stats["region"] = pop_row["region"].iloc[0]
+                else:
+                    # Pastikan kolom ada meskipun null
+                    stats["population_2024"] = None
+                    stats["image_url"] = None
+                    stats["alpha2"] = None
+                    stats["region"] = None
+            
             comparison_data.append(stats)
-        
-        return pd.DataFrame(comparison_data)
+            
+        df = pd.DataFrame(comparison_data)
+        # Ganti NaN/NaT dengan None
+        df = df.replace({np.nan: None, pd.NaT: None})
+        return df
     
     def get_countries_summary(self, data: pd.DataFrame) -> Dict:
         """Get summary statistics across all countries"""

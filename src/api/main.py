@@ -1,6 +1,6 @@
 # ===================================================================
 # File: src/api/main.py
-# (File dimodifikasi untuk menambah rute baru)
+# (File dimodifikasi untuk menambah rute populasi)
 # ===================================================================
 
 from fastapi import FastAPI
@@ -18,6 +18,8 @@ from .routes import dashboard
 from .routes import predictions
 from .routes import comparisons
 from .routes import advanced_analytics
+# Impor rute populasi
+from .routes import population
 
 app = FastAPI(
     title="COVID-19 Data Processing API",
@@ -46,6 +48,8 @@ app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(predictions.router, prefix="/api/v1")
 app.include_router(comparisons.router, prefix="/api/v1")
 app.include_router(advanced_analytics.router, prefix="/api/v1")
+# Tambahkan router populasi
+app.include_router(population.router, prefix="/api/v1")
 
 
 @app.get("/", tags=["Root"])
@@ -62,7 +66,8 @@ async def read_root():
             "visualizations": "Generate comprehensive charts and dashboards",
             "data_tables": "Paginated data access for frontend tables",
             "predictions": "Simple predictive forecasting",
-            "comparisons": "Generate comparison charts"
+            "comparisons": "Generate comparison charts",
+            "population_data": "Get world population and flag data" # Fitur baru
         },
         "endpoints": {
             "analysis": "/api/v1/analysis",
@@ -73,7 +78,8 @@ async def read_root():
             "tables": "/api/v1/tables",
             "dashboard": "/api/v1/dashboard",
             "predictions": "/api/v1/predictions",
-            "comparisons": "/api/v1/comparisons"
+            "comparisons": "/api/v1/comparisons",
+            "population": "/api/v1/population/all" # Endpoint baru
         },
         "documentation": {
             "swagger": "/docs",
@@ -146,6 +152,10 @@ async def api_info():
             "Comparisons": {
                 "GET /api/v1/comparisons/timeline-chart": "Get country comparison timeline chart",
                 "GET /api/v1/comparisons/composition-chart": "Get case composition chart"
+            },
+            # Penambahan info endpoint baru
+            "Population": {
+                "GET /api/v1/population/all": "Get paginated world population data with flags"
             }
         }
     }

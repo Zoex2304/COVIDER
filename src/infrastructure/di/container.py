@@ -1,6 +1,6 @@
 # ===================================================================
 # File: src/infrastructure/di/container.py
-# (Final updated version - registers all new services)
+# (File dimodifikasi untuk mendaftarkan PopulationService)
 # ===================================================================
 
 from pathlib import Path
@@ -22,6 +22,8 @@ from src.application.services.time_series_service import TimeSeriesService
 from src.application.services.geographical_service import GeographicalService
 from src.application.services.statistics_service import StatisticsService
 from src.application.services.visualization_service import VisualizationService
+# Impor service baru
+from src.application.services.population_service import PopulationService
 
 
 class DependencyContainer:
@@ -109,6 +111,19 @@ class DependencyContainer:
                 self.get_persistence_repository()
             )
         return self._instances[key]
+
+    # ===================================================================
+    # PENAMBAHAN SERVICE BARU
+    # ===================================================================
+    def get_population_service(self) -> PopulationService:
+        key = "population_service"
+        
+        if key not in self._instances:
+            self._instances[key] = PopulationService(
+                source_repository=self.get_source_repository()
+            )
+        return self._instances[key]
+    # ===================================================================
 
     def get_source_repository(self) -> FileDataSourceRepository:
         key = "source_repository"
